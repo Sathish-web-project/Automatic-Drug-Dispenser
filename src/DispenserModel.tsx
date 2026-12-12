@@ -682,6 +682,132 @@ export default function DispenserModel({
         </group>
       )}
 
+      {/* INTERNAL ELECTRONICS & MECHANICAL COMPONENTS (visible in Internal, Exploded, and mounted inside Assembled) */}
+      {/* HW-013: Main PCB (Base electronics bay) */}
+      {show('HW-013') && (
+        <group position={[0, 0.52 + ex(0, -0.15, 0.4)[1], -0.15 + ex(0, 0, 0.4)[2]]} onClick={select('HW-013')}>
+          <RoundedBox args={[1.42, 0.05, 0.82]} radius={0.02} smoothness={2} castShadow>
+            <meshStandardMaterial {...matProps('HW-013', '#1b827c', 0.4, 0.15)} />
+          </RoundedBox>
+        </group>
+      )}
+
+      {/* HW-001: ESP32 Development Board (Lower electronics bay) */}
+      {show('HW-001') && (
+        <group position={[0.52 + ex(1.2, 0, 0.5)[0], 0.62, 0.18 + ex(0, 0, 0.5)[2]]} onClick={select('HW-001')}>
+          <RoundedBox args={[0.48, 0.045, 0.52]} radius={0.015} smoothness={2}>
+            <meshStandardMaterial {...matProps('HW-001', '#2563eb', 0.35, 0.2)} />
+          </RoundedBox>
+          <mesh position={[0, 0.04, -0.08]}>
+            <boxGeometry args={[0.24, 0.04, 0.22]} />
+            <meshStandardMaterial color={SILVER} metalness={0.7} roughness={0.25} />
+          </mesh>
+        </group>
+      )}
+
+      {/* HW-003: Motor Driver (Lower electronics bay) */}
+      {show('HW-003') && (
+        <group position={[-0.55 + ex(-1.1, 0, 0.4)[0], 0.62, 0.14 + ex(0, 0, 0.4)[2]]} onClick={select('HW-003')}>
+          <RoundedBox args={[0.42, 0.045, 0.42]} radius={0.015} smoothness={2}>
+            <meshStandardMaterial {...matProps('HW-003', '#4f46e5', 0.35, 0.2)} />
+          </RoundedBox>
+          <mesh position={[0, 0.045, 0]}>
+            <boxGeometry args={[0.16, 0.05, 0.16]} />
+            <meshStandardMaterial color={DARK_GREY} />
+          </mesh>
+        </group>
+      )}
+
+      {/* HW-002: Stepper Motor & HW-023: Motor Mount (Below carousel) */}
+      {show('HW-002') && (
+        <group position={[0, 0.88 + ex(-1.2, 0.1, 0)[1], 0.05]} onClick={select('HW-002')}>
+          <RoundedBox args={[0.56, 0.38, 0.56]} radius={0.04} smoothness={2} castShadow>
+            <meshStandardMaterial {...matProps('HW-002', DARK_GREY, 0.4, 0.35)} />
+          </RoundedBox>
+          <mesh position={[0, 0.23, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 0.14, 20]} />
+            <meshStandardMaterial color={SILVER} metalness={0.75} roughness={0.25} />
+          </mesh>
+        </group>
+      )}
+      {show('HW-023') && (
+        <group position={[0, 0.66, 0.05]} onClick={select('HW-023')}>
+          <RoundedBox args={[0.76, 0.07, 0.72]} radius={0.02} smoothness={2}>
+            <meshStandardMaterial {...matProps('HW-023', SILVER, 0.35, 0.4)} />
+          </RoundedBox>
+        </group>
+      )}
+
+      {/* HW-007: Power Supply & HW-012: Battery Backup (Rear electronics bay) */}
+      {show('HW-007') && (
+        <group position={[0.48 + ex(0.9, 0, -0.6)[0], 0.58, -0.58 + ex(0, 0, -0.6)[2]]} onClick={select('HW-007')}>
+          <RoundedBox args={[0.62, 0.28, 0.48]} radius={0.03} smoothness={2}>
+            <meshStandardMaterial {...matProps('HW-007', SILVER, 0.35, 0.55)} />
+          </RoundedBox>
+        </group>
+      )}
+      {show('HW-012') && (
+        <group position={[-0.48 + ex(-0.9, 0, -0.6)[0], 0.56, -0.58 + ex(0, 0, -0.6)[2]]} onClick={select('HW-012')}>
+          <RoundedBox args={[0.58, 0.24, 0.44]} radius={0.03} smoothness={2}>
+            <meshStandardMaterial {...matProps('HW-012', '#334155', 0.45, 0.2)} />
+          </RoundedBox>
+        </group>
+      )}
+
+      {/* HW-008: RTC Module, HW-005: IR Sensor, HW-009: Servo Motor, HW-010: Limit Switch, HW-011: Weight Sensor, HW-021: Dispensing Gate */}
+      {show('HW-008') && (
+        <mesh position={[-0.45, 0.64, -0.25]} onClick={select('HW-008')}>
+          <boxGeometry args={[0.26, 0.04, 0.22]} />
+          <meshStandardMaterial {...matProps('HW-008', '#15803d', 0.4, 0.15)} />
+        </mesh>
+      )}
+      {show('HW-005') && (
+        <mesh position={[0.35, 0.96, 0.62]} onClick={select('HW-005')}>
+          <boxGeometry args={[0.16, 0.1, 0.16]} />
+          <meshStandardMaterial {...matProps('HW-005', '#0f766e', 0.35, 0.2)} />
+        </mesh>
+      )}
+      {show('HW-009') && (
+        <mesh position={[0.48, 0.84, 0.42]} onClick={select('HW-009')}>
+          <boxGeometry args={[0.28, 0.22, 0.24]} />
+          <meshStandardMaterial {...matProps('HW-009', '#1d4ed8', 0.35, 0.2)} />
+        </mesh>
+      )}
+      {show('HW-010') && (
+        <mesh position={[-0.78, 1.18, 0.15]} onClick={select('HW-010')}>
+          <boxGeometry args={[0.14, 0.1, 0.18]} />
+          <meshStandardMaterial {...matProps('HW-010', DARK_GREY, 0.5, 0.2)} />
+        </mesh>
+      )}
+      {show('HW-011') && (
+        <mesh position={[-0.08, 0.22, 0.86]} onClick={select('HW-011')}>
+          <boxGeometry args={[0.46, 0.06, 0.18]} />
+          <meshStandardMaterial {...matProps('HW-011', SILVER, 0.35, 0.5)} />
+        </mesh>
+      )}
+      {show('HW-021') && (
+        <mesh position={[0, 1.08, 0.56]} onClick={select('HW-021')}>
+          <boxGeometry args={[0.48, 0.08, 0.36]} />
+          <meshStandardMaterial {...matProps('HW-021', SILVER, 0.3, 0.3)} />
+        </mesh>
+      )}
+
+      {/* HW-020: Bearings & HW-014: Connecting Wires */}
+      {show('HW-020') &&
+        ([1.18, 2.74] as const).map((by, i) => (
+          <mesh key={i} position={[0, by, 0.05]} onClick={select('HW-020')}>
+            <cylinderGeometry args={[0.18, 0.18, 0.08, 24]} />
+            <meshStandardMaterial {...matProps('HW-020', SILVER, 0.2, 0.8)} />
+          </mesh>
+        ))}
+      {show('HW-014') &&
+        (['#ef4444', '#f59e0b', '#3b82f6', DARK_GREY] as const).map((wc, i) => (
+          <mesh key={i} position={[0.72 + i * 0.04, 0.65, -0.22]} onClick={select('HW-014')}>
+            <boxGeometry args={[0.025, 0.025, 0.52]} />
+            <meshStandardMaterial {...matProps('HW-014', wc, 0.5, 0.1)} />
+          </mesh>
+        ))}
+
       {/* ORANGE PHYSICAL CONTROL BUTTON */}
       <group position={[0.86, 0.36, 0.99]}>
         <mesh rotation={[Math.PI / 2, 0, 0]}>
