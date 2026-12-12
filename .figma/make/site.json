@@ -1,0 +1,10 @@
+{
+  "description": "Manage patient medications, schedules, dispenser devices, dose alerts, and hardware installation in one platform for caregivers and healthcare teams.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
