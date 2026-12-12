@@ -34,6 +34,7 @@ export type DispenserModelProps = {
   names?: Record<string, string>
   animationMode: AnimationMode
   screenActive: boolean
+  transparentShell?: boolean
   onScreenClick?: () => void
 }
 
@@ -209,6 +210,7 @@ export default function DispenserModel({
   names,
   animationMode,
   screenActive,
+  transparentShell = false,
   onScreenClick,
 }: DispenserModelProps) {
   const rootRef = useRef<Group>(null)
@@ -228,10 +230,14 @@ export default function DispenserModel({
 
   const matProps = (id: string, baseColor: string, roughness = 0.38, metalness = 0.06) => {
     const active = selected === id
+    const isShell = id === 'HW-015' && transparentShell
     return {
       color: active ? new Color(baseColor).lerp(new Color('#3b82f6'), 0.45) : baseColor,
-      roughness,
+      roughness: isShell ? 0.12 : roughness,
       metalness,
+      transparent: isShell,
+      opacity: isShell ? 0.22 : 1,
+      depthWrite: !isShell,
       emissive: active ? '#1d4ed8' : '#000000',
       emissiveIntensity: active ? 0.25 : 0,
     }

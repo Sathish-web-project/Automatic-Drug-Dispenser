@@ -1,6 +1,6 @@
 export const statuses = ['Installed', 'Not Installed', 'Pending', 'Needs Inspection', 'Fault Detected'] as const
 export const categories = ['Electronics', 'Mechanical', 'Sensors', 'Power', 'Display', 'Structural'] as const
-export const views = ['Assembled', 'Front', 'Rear', 'Side', 'Internal', 'Exploded'] as const
+export const views = ['Assembled', 'Front', 'Rear', 'Left Side', 'Right Side', 'Top', 'Internal', 'Exploded'] as const
 export type View = typeof views[number]
 export type Part = { id: string; name: string; category: typeof categories[number]; quantity: number; location: string; connection: string; description: string; status: typeof statuses[number] }
 

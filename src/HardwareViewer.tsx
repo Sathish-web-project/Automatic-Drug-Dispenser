@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Canvas, createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Environment, Html, OrbitControls, useGLTF } from '@react-three/drei'
-import { Box, Eye, EyeOff, Maximize, Minimize, Minus, Mouse, Play, Plus, RotateCcw, ScanLine } from 'lucide-react'
+import { Box, Eye, EyeOff, Layers, Maximize, Minimize, Minus, Mouse, Play, Plus, RotateCcw, ScanLine } from 'lucide-react'
 import { ACESFilmicToneMapping, Box3, Color, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import DispenserModel, { type AnimationMode } from './DispenserModel'
@@ -85,7 +85,16 @@ function CameraRig({ view, action, reduced, spinning, animationMode }: { view: V
   const desired = useRef<{ p: Vector3; t: Vector3 } | null>(null)
 
   useEffect(() => {
-    const p: Record<View, Vec> = { Assembled: [4.2, 3.1, 6.8], Front: [0, 2.0, 7.6], Rear: [0, 2.0, -7.6], Side: [7.6, 2.0, 0], Internal: [3.8, 2.6, 6.2], Exploded: [5.0, 3.6, 8.2] }
+    const p: Record<View, Vec> = {
+      Assembled: [4.2, 3.1, 6.8],
+      Front: [0, 2.0, 7.6],
+      Rear: [0, 2.0, -7.6],
+      'Left Side': [-7.6, 2.0, 0],
+      'Right Side': [7.6, 2.0, 0],
+      Top: [0, 8.2, 0.01],
+      Internal: [3.8, 2.6, 6.2],
+      Exploded: [5.0, 3.6, 8.2],
+    }
     const t = new Vector3(0, 1.9, 0)
     desired.current = { p: new Vector3(...p[view]), t }
     if ('zoom' in camera) {
@@ -96,7 +105,16 @@ function CameraRig({ view, action, reduced, spinning, animationMode }: { view: V
 
   useEffect(() => {
     if (action.type === 'reset') {
-      const p: Record<View, Vec> = { Assembled: [4.2, 3.1, 6.8], Front: [0, 2.0, 7.6], Rear: [0, 2.0, -7.6], Side: [7.6, 2.0, 0], Internal: [3.8, 2.6, 6.2], Exploded: [5.0, 3.6, 8.2] }
+      const p: Record<View, Vec> = {
+        Assembled: [4.2, 3.1, 6.8],
+        Front: [0, 2.0, 7.6],
+        Rear: [0, 2.0, -7.6],
+        'Left Side': [-7.6, 2.0, 0],
+        'Right Side': [7.6, 2.0, 0],
+        Top: [0, 8.2, 0.01],
+        Internal: [3.8, 2.6, 6.2],
+        Exploded: [5.0, 3.6, 8.2],
+      }
       desired.current = { p: new Vector3(...p[view]), t: new Vector3(0, 1.9, 0) }
     } else if (action.type === 'in' || action.type === 'out') {
       if ('zoom' in camera) {
@@ -188,6 +206,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
   const [full, setFull] = useState(false)
   const [animationMode, setAnimationMode] = useState<AnimationMode>('Product Introduction')
   const [screenActive, setScreenActive] = useState(false)
+  const [transparentShell, setTransparentShell] = useState(false)
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [action, setAction] = useState({ type: '', key: 0 })
   const holder = useRef<HTMLDivElement>(null)
@@ -277,6 +296,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
                     {...modelProps}
                     animationMode={animationMode}
                     screenActive={screenActive}
+                    transparentShell={transparentShell}
                     onScreenClick={() => setScreenActive((s) => !s)}
                   />
                 )}
@@ -292,6 +312,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
             <button type="button" key={id} title={label} aria-label={label} className={tool} onClick={() => operate(id)}><Icon size={17} /></button>
           ))}
           <button type="button" className={tool} title="Toggle part labels" aria-label="Toggle part labels" aria-pressed={labels} onClick={() => setLabels(!labels)}>{labels ? <Eye size={17} /> : <EyeOff size={17} />}</button>
+          <button type="button" className={`${tool} ${transparentShell ? 'bg-blue-50 text-brand' : ''}`} title="Transparent enclosure" aria-label="Transparent enclosure" aria-pressed={transparentShell} onClick={() => setTransparentShell(!transparentShell)}><Layers size={17} /></button>
           <button type="button" className={`${tool} ${spin ? 'bg-blue-50 text-brand' : ''}`} title="Auto rotate" aria-label="Auto rotate" aria-pressed={spin && !reduced} disabled={reduced} onClick={() => setSpin(!spin)}><ScanLine size={17} /></button>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-4 flex max-w-[75%] items-center gap-2 rounded-md bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-700">
