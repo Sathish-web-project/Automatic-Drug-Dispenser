@@ -21,6 +21,8 @@ export type AnimationMode =
   | 'LED Indicators'
   | 'Touchscreen Interaction'
   | 'Hardware Showcase'
+  | 'Exploded Assembly'
+  | 'Internal Mechanism'
 
 export type DispenserModelProps = {
   view: View
@@ -216,8 +218,8 @@ export default function DispenserModel({
   const ledMatRef = useRef<MeshStandardMaterial>(null)
   const screenMatRef = useRef<MeshStandardMaterial>(null)
 
-  const isExploded = view === 'Exploded'
-  const isInternal = view === 'Internal'
+  const isExploded = view === 'Exploded' || animationMode === 'Exploded Assembly'
+  const isInternal = view === 'Internal' || animationMode === 'Internal Mechanism'
 
   const select = (id: string) => (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()

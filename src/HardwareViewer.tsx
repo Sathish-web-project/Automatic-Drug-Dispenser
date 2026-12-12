@@ -17,6 +17,8 @@ const ANIMATION_MODES: AnimationMode[] = [
   'LED Indicators',
   'Touchscreen Interaction',
   'Hardware Showcase',
+  'Exploded Assembly',
+  'Internal Mechanism',
 ]
 
 function ImportedModel({ url, view, selected, hidden, onSelect, reduced, labels, names }: ModelProps & { url: string }) {

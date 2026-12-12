@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-export const card='rounded-xl border border-line bg-white shadow-[0_1px_2px_#17203307]'
-export const button='inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-semibold text-ink hover:bg-slate-50'
-export const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-blue-700'
-export const input='min-h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink placeholder:text-muted'
+export const card='rounded-xl border border-line bg-white shadow-[0_1px_3px_#1720330a,0_1px_2px_#17203306] transition-shadow duration-200 hover:shadow-[0_4px_12px_#1720330c]'
+export const button='inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-3.5 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30'
+export const primary='inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40'
+export const input='min-h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink transition-colors duration-150 placeholder:text-muted focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15'
 export const statusesClass:Record<string,string>={
   Installed:'bg-emerald-50 text-emerald-800', Collected:'bg-emerald-50 text-emerald-800', Online:'bg-emerald-50 text-emerald-800',
   Pending:'bg-amber-50 text-amber-900', 'Needs Inspection':'bg-orange-50 text-orange-900',
