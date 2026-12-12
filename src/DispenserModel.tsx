@@ -384,8 +384,14 @@ export default function DispenserModel({
             receiveShadow
             onClick={select('HW-015')}
           >
-            <meshStandardMaterial {...matProps('HW-015', WHITE_ABS, 0.34, 0.04)} />
+            <meshPhysicalMaterial {...matProps('HW-015', WHITE_ABS, 0.32, 0.04)} clearcoat={0.28} clearcoatRoughness={0.35} />
           </RoundedBox>
+
+          {/* Subtle horizontal panel seam groove */}
+          <mesh position={[0, 0.69, -0.05]}>
+            <boxGeometry args={[2.52, 0.015, 2.02]} />
+            <meshStandardMaterial color="#cbd5e1" roughness={0.6} />
+          </mesh>
 
           {/* Upper head housing */}
           <RoundedBox
@@ -578,12 +584,15 @@ export default function DispenserModel({
             onClick={select('HW-016')}
           >
             <meshPhysicalMaterial
-              color="#e6f2ff"
+              color="#eef6ff"
               transparent
-              opacity={0.22}
-              roughness={0.08}
-              metalness={0.05}
-              reflectivity={0.9}
+              opacity={0.26}
+              roughness={0.05}
+              metalness={0.04}
+              clearcoat={1}
+              clearcoatRoughness={0.05}
+              ior={1.49}
+              reflectivity={0.95}
               depthWrite={false}
             />
           </RoundedBox>
@@ -645,15 +654,19 @@ export default function DispenserModel({
                   const pz = (((pIdx + idx) % 2) - 0.5) * 0.09
                   return palette.capsule ? (
                     <group key={pIdx} position={[px, py, pz]} rotation={[0.4 * pIdx, 0.6 * idx, 0.8]}>
-                      <mesh position={[0, 0.02, 0]}>
-                        <capsuleGeometry args={[0.032, 0.035, 6, 12]} />
-                        <meshStandardMaterial color={palette.a} roughness={0.25} />
+                      <mesh position={[0, 0.018, 0]}>
+                        <capsuleGeometry args={[0.032, 0.024, 8, 14]} />
+                        <meshPhysicalMaterial color={palette.a} roughness={0.16} clearcoat={0.85} clearcoatRoughness={0.12} />
+                      </mesh>
+                      <mesh position={[0, -0.018, 0]}>
+                        <capsuleGeometry args={[0.031, 0.024, 8, 14]} />
+                        <meshPhysicalMaterial color={palette.b} roughness={0.16} clearcoat={0.85} clearcoatRoughness={0.12} />
                       </mesh>
                     </group>
                   ) : (
                     <mesh key={pIdx} position={[px, py, pz]} rotation={[Math.PI / 2, 0.3 * pIdx, 0]}>
                       <cylinderGeometry args={[0.042, 0.042, 0.028, 16]} />
-                      <meshStandardMaterial color={palette.a} roughness={0.35} />
+                      <meshStandardMaterial color={palette.a} roughness={0.3} />
                     </mesh>
                   )
                 })}

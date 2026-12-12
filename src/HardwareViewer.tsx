@@ -2,7 +2,7 @@ import { Component, Suspense, useEffect, useMemo, useRef, useState, type Compone
 import { Canvas, createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Environment, Html, OrbitControls, useGLTF } from '@react-three/drei'
 import { Box, Eye, EyeOff, Maximize, Minimize, Minus, Mouse, Play, Plus, RotateCcw, ScanLine } from 'lucide-react'
-import { Box3, Color, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three'
+import { ACESFilmicToneMapping, Box3, Color, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import DispenserModel, { type AnimationMode } from './DispenserModel'
 import { initialParts, views, type View } from './hardware'
@@ -253,11 +253,20 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
         </div>
         <div className="absolute inset-0">
           <ViewerBoundary key={modelUrl ?? 'reference'} fallback={fallback}>
-            <Canvas shadows aria-label="Interactive three-dimensional dispenser model" orthographic camera={{ position: [4.2, 3.1, 6.8], zoom: 75, near: 0.1, far: 100 }} dpr={[1, 2]} gl={{ antialias: true }} fallback={fallback}>
-              <ambientLight intensity={0.9} />
-              <directionalLight position={[-4, 8, 7]} intensity={1.8} castShadow shadow-mapSize={[1024, 1024]} />
-              <directionalLight position={[5, 4, -5]} intensity={1.1} color="#bfd8ff" />
-              <Environment preset="studio" />
+            <Canvas
+              shadows
+              aria-label="Interactive three-dimensional dispenser model"
+              orthographic
+              camera={{ position: [4.2, 3.1, 6.8], zoom: 75, near: 0.1, far: 100 }}
+              dpr={[1, 2]}
+              gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+              fallback={fallback}
+            >
+              <ambientLight intensity={0.45} />
+              <directionalLight position={[-4.5, 9, 7]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
+              <directionalLight position={[6, 5, -6]} intensity={1.25} color="#dbeafe" />
+              <pointLight position={[-3, 2, 4]} intensity={0.45} color="#fff7ed" />
+              <Environment preset="studio" environmentIntensity={0.75} />
               <Suspense fallback={<Html center><span className="whitespace-nowrap rounded bg-white p-2 text-sm">Loading model…</span></Html>}>
                 {modelUrl ? (
                   <ImportedModel url={modelUrl} {...modelProps} />
