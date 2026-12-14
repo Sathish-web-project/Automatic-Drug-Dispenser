@@ -26,6 +26,7 @@ export type AnimationMode =
   | 'Collection Confirmed'
   | 'Collection Overdue'
   | 'Emergency Alarm'
+  | 'Continuous Emergency Alarm'
   | 'Hardware Showcase'
   | 'Exploded Assembly'
   | 'Internal Mechanism'
@@ -343,7 +344,10 @@ export default function DispenserModel({
     }
 
     // 3. RGB LED Indicators (Emergency Red / Confirmed Green / Normal Gradient)
-    const isEmergency = animationMode === 'Emergency Alarm' || animationMode === 'Collection Overdue'
+    const isEmergency =
+      animationMode === 'Emergency Alarm' ||
+      animationMode === 'Continuous Emergency Alarm' ||
+      animationMode === 'Collection Overdue'
     const isConfirmed = animationMode === 'Collection Confirmed'
     const shift = (t * 0.18) % 1
     const grad = ledCtx.createLinearGradient(0, 0, ledCanvas.width, 0)

@@ -22,6 +22,7 @@ const ANIMATION_MODES: AnimationMode[] = [
   'Collection Confirmed',
   'Collection Overdue',
   'Emergency Alarm',
+  'Continuous Emergency Alarm',
   'Hardware Showcase',
   'Exploded Assembly',
   'Internal Mechanism',
@@ -232,31 +233,16 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
     return () => document.removeEventListener('fullscreenchange', change)
   }, [])
 
-  // Default audible emergency alarm using Web Audio API
+  // Continuous uploaded MP3 emergency alarm playback
   useEffect(() => {
-    if (animationMode !== 'Emergency Alarm' || alarmMuted || reduced) return
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-    if (!AudioCtx) return
-    const ctx = new AudioCtx()
-    const beep = () => {
-      if (ctx.state === 'suspended') void ctx.resume()
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(880, ctx.currentTime)
-      osc.frequency.setValueAtTime(660, ctx.currentTime + 0.16)
-      gain.gain.setValueAtTime(0.08, ctx.currentTime)
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start()
-      osc.stop(ctx.currentTime + 0.34)
-    }
-    beep()
-    const interval = setInterval(beep, 900)
+    const isAlarm = animationMode === 'Emergency Alarm' || animationMode === 'Continuous Emergency Alarm'
+    if (!isAlarm || alarmMuted || reduced) return
+    const audio = new Audio('/emergency-alarm.mp3')
+    audio.loop = true
+    void audio.play().catch(() => {})
     return () => {
-      clearInterval(interval)
-      void ctx.close()
+      audio.pause()
+      audio.currentTime = 0
     }
   }, [animationMode, alarmMuted, reduced])
 
