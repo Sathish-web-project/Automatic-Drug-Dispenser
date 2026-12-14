@@ -14,8 +14,14 @@ const ANIMATION_MODES: AnimationMode[] = [
   'Idle',
   'Product Introduction',
   'Medicine Dispensing',
-  'LED Indicators',
-  'Touchscreen Interaction',
+  'Pouch Positioning',
+  'Medicine Inside Pouch',
+  'Pouch Hanging',
+  'Collection Countdown',
+  'Patient Collection',
+  'Collection Confirmed',
+  'Collection Overdue',
+  'Emergency Alarm',
   'Hardware Showcase',
   'Exploded Assembly',
   'Internal Mechanism',
@@ -150,12 +156,14 @@ function CameraRig({ view, action, reduced, spinning, animationMode }: { view: V
       return
     }
 
-    if (animationMode === 'Touchscreen Interaction' && !reduced) {
-      const f = 1 - Math.exp(-dt * 3)
-      camera.position.lerp(new Vector3(-0.2, 3.5, 4.2), f)
-      ref.current.target.lerp(new Vector3(-0.15, 3.35, 0.9), f)
-      ref.current.update()
-      return
+    if (animationMode === 'Collection Countdown' || animationMode === 'Emergency Alarm') {
+      if (!reduced) {
+        const f = 1 - Math.exp(-dt * 3)
+        camera.position.lerp(new Vector3(-0.2, 3.2, 4.8), f)
+        ref.current.target.lerp(new Vector3(-0.1, 2.2, 0.9), f)
+        ref.current.update()
+        return
+      }
     }
 
     if (animationMode === 'Medicine Dispensing' && !reduced) {

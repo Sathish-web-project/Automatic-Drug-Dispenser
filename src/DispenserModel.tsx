@@ -18,8 +18,14 @@ export type AnimationMode =
   | 'Idle'
   | 'Product Introduction'
   | 'Medicine Dispensing'
-  | 'LED Indicators'
-  | 'Touchscreen Interaction'
+  | 'Pouch Positioning'
+  | 'Medicine Inside Pouch'
+  | 'Pouch Hanging'
+  | 'Collection Countdown'
+  | 'Patient Collection'
+  | 'Collection Confirmed'
+  | 'Collection Overdue'
+  | 'Emergency Alarm'
   | 'Hardware Showcase'
   | 'Exploded Assembly'
   | 'Internal Mechanism'
@@ -63,6 +69,8 @@ function drawTouchscreen(
     showReminder: boolean
     screenGlow: number
     timeText: string
+    bannerText?: string
+    bannerColor?: string
   }
 ) {
   // Background
@@ -176,21 +184,21 @@ function drawTouchscreen(
     ctx.fillText(ic.label, x + cardW / 2, y + cardH + 28)
   })
 
-  // Next Medicine Reminder banner
-  if (opts.showReminder) {
+  // Next Medicine Reminder / Pouch Status banner
+  if (opts.showReminder || opts.bannerText) {
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(26, h - 62, w - 52, 46, 12)
-    ctx.fillStyle = 'rgba(37, 99, 235, 0.92)'
+    ctx.fillStyle = opts.bannerColor || 'rgba(37, 99, 235, 0.92)'
     ctx.fill()
-    ctx.strokeStyle = '#93c5fd'
+    ctx.strokeStyle = '#ffffff'
     ctx.lineWidth = 2
     ctx.stroke()
 
     ctx.fillStyle = '#ffffff'
-    ctx.font = 'bold 18px system-ui, -apple-system, sans-serif'
+    ctx.font = 'bold 16px system-ui, -apple-system, sans-serif'
     ctx.textAlign = 'left'
-    ctx.fillText('Next Dose: Amoxicillin 500mg • 10:00 AM', 44, h - 33)
+    ctx.fillText(opts.bannerText || 'Next Dose: Amoxicillin 500mg • 10:00 AM', 42, h - 33)
     ctx.restore()
   } else {
     ctx.fillStyle = '#64748b'
@@ -215,6 +223,7 @@ export default function DispenserModel({
 }: DispenserModelProps) {
   const rootRef = useRef<Group>(null)
   const carouselRef = useRef<Group>(null)
+  const pouchRef = useRef<Group>(null)
   const pillRef = useRef<Mesh>(null)
   const trayMatRef = useRef<MeshStandardMaterial>(null)
   const ledMatRef = useRef<MeshStandardMaterial>(null)
@@ -333,10 +342,16 @@ export default function DispenserModel({
       }
     }
 
-    // 3. RGB LED Indicators: smooth blue, green, purple gradient
-    const shift = (t * (animationMode === 'LED Indicators' ? 0.35 : 0.15)) % 1
+    // 3. RGB LED Indicators (Emergency Red / Confirmed Green / Normal Gradient)
+    const isEmergency = animationMode === 'Emergency Alarm' || animationMode === 'Collection Overdue'
+    const isConfirmed = animationMode === 'Collection Confirmed'
+    const shift = (t * 0.18) % 1
     const grad = ledCtx.createLinearGradient(0, 0, ledCanvas.width, 0)
-    const stops = ['#3b82f6', '#06b6d4', '#10b981', '#8b5cf6', '#3b82f6']
+    const stops = isEmergency
+      ? ['#dc2626', '#ef4444', '#b91c1c', '#dc2626']
+      : isConfirmed
+        ? ['#16a34a', '#22c55e', '#10b981', '#16a34a']
+        : ['#3b82f6', '#06b6d4', '#10b981', '#8b5cf6', '#3b82f6']
     stops.forEach((c, idx) => {
       grad.addColorStop(((idx / (stops.length - 1)) + shift) % 1, c)
     })
@@ -345,31 +360,57 @@ export default function DispenserModel({
     ledTex.needsUpdate = true
 
     if (ledMatRef.current) {
-      const pulse =
-        animationMode === 'Medicine Dispensing' || animationMode === 'LED Indicators'
+      const pulse = isEmergency
+        ? 1.6 + Math.sin(t * 10) * 0.9
+        : animationMode === 'Medicine Dispensing'
           ? 1.4 + Math.sin(t * 4) * 0.5
           : 1.15
       ledMatRef.current.emissiveIntensity = pulse
     }
 
-    // 4. Touchscreen Interaction
-    const activeIcon =
-      animationMode === 'Touchscreen Interaction'
-        ? Math.floor(t * 0.8) % 3
-        : -1
-    const showReminder =
-      animationMode === 'Touchscreen Interaction' || screenActive
+    // 4. Hanging Pouch Animation (Patient Collection / Confirmed)
+    if (pouchRef.current) {
+      if (animationMode === 'Patient Collection' && !reduced) {
+        const pull = (Math.sin(t * 1.5) * 0.5 + 0.5) * 0.55
+        pouchRef.current.position.z = 1.06 + pull
+        pouchRef.current.position.y = 0.82 - pull * 0.15
+      } else {
+        pouchRef.current.position.z = MathUtils.lerp(pouchRef.current.position.z, 1.06, dt * 6)
+        pouchRef.current.position.y = MathUtils.lerp(pouchRef.current.position.y, 0.82, dt * 6)
+      }
+      pouchRef.current.visible = animationMode !== 'Collection Confirmed'
+    }
+
+    // 5. Touchscreen Interaction & Pouch Status
+    let bannerText: string | undefined
+    let bannerColor: string | undefined
+    if (isEmergency) {
+      bannerText = 'OVERDUE! Please collect your medicine pouch.'
+      bannerColor = 'rgba(220, 38, 38, 0.95)'
+    } else if (isConfirmed) {
+      bannerText = 'Pouch Collected • Sensor Confirmed'
+      bannerColor = 'rgba(22, 163, 74, 0.95)'
+    } else if (animationMode === 'Collection Countdown') {
+      const secs = Math.max(0, 300 - Math.floor(t % 300))
+      const mm = String(Math.floor(secs / 60)).padStart(2, '0')
+      const ss = String(secs % 60).padStart(2, '0')
+      bannerText = `Collect Pouch: ${mm}:${ss} • Amoxicillin 500mg`
+      bannerColor = 'rgba(217, 119, 6, 0.95)'
+    }
+
+    const showReminder = screenActive || Boolean(bannerText)
     drawTouchscreen(screenCtx, screenCanvas.width, screenCanvas.height, {
-      activeIcon,
+      activeIcon: -1,
       showReminder,
       screenGlow: 1,
       timeText: '9:30 AM',
+      bannerText,
+      bannerColor,
     })
     screenTex.needsUpdate = true
 
     if (screenMatRef.current) {
-      screenMatRef.current.emissiveIntensity =
-        animationMode === 'Touchscreen Interaction' ? 0.95 : 0.72
+      screenMatRef.current.emissiveIntensity = isEmergency ? 1.0 : 0.78
     }
   })
 
@@ -705,6 +746,42 @@ export default function DispenserModel({
         <capsuleGeometry args={[0.045, 0.055, 8, 16]} />
         <meshStandardMaterial color="#2563eb" roughness={0.22} />
       </mesh>
+
+      {/* HANGING MEDICINE POUCH & HOLDER */}
+      <group position={[-0.08, 0, 0]}>
+        {/* Dedicated Pouch-Hanging Holder & Dispensing Outlet */}
+        <mesh position={[0, 1.08, 1.02]} castShadow>
+          <boxGeometry args={[0.38, 0.06, 0.16]} />
+          <meshStandardMaterial color={SILVER} metalness={0.65} roughness={0.25} />
+        </mesh>
+        {/* Pouch Detection IR Sensor */}
+        <mesh position={[0.24, 0.96, 1.04]}>
+          <boxGeometry args={[0.06, 0.08, 0.06]} />
+          <meshStandardMaterial color="#0f766e" roughness={0.35} />
+        </mesh>
+        {/* Transparent Disposable Medicine Pouch */}
+        <group ref={pouchRef} position={[0, 0.82, 1.06]}>
+          <RoundedBox args={[0.32, 0.42, 0.08]} radius={0.03} smoothness={2}>
+            <meshPhysicalMaterial
+              color="#f0f9ff"
+              transparent
+              opacity={0.42}
+              roughness={0.12}
+              clearcoat={0.9}
+              depthWrite={false}
+            />
+          </RoundedBox>
+          {/* Pills inside the hanging pouch */}
+          <mesh position={[-0.04, -0.08, 0]} rotation={[0.3, 0.5, 0.8]}>
+            <capsuleGeometry args={[0.028, 0.032, 6, 12]} />
+            <meshPhysicalMaterial color="#2563eb" roughness={0.18} clearcoat={0.8} />
+          </mesh>
+          <mesh position={[0.05, -0.1, 0.01]} rotation={[0.8, 0.2, 0.4]}>
+            <capsuleGeometry args={[0.026, 0.028, 6, 12]} />
+            <meshPhysicalMaterial color="#dc2626" roughness={0.18} clearcoat={0.8} />
+          </mesh>
+        </group>
+      </group>
 
       {/* MEDICINE COLLECTION TRAY (HW-022) */}
       {show('HW-022') && (
