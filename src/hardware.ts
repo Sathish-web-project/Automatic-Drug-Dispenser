@@ -33,7 +33,7 @@ const rows: [string, Part['category'], number, string, string, string][] = [
 ]
 export const initialParts: Part[] = rows.map(([name,category,quantity,location,connection,description], index) => ({
   id: `HW-${String(index+1).padStart(3,'0')}`, name, category, quantity, location, connection, description,
-  status: index === 1 || index === 4 ? 'Needs Inspection' : index === 6 || index === 11 ? 'Not Installed' : 'Pending',
+  status: 'Installed',
 }))
 
 export type HardwareEvent = { type: 'status' | 'dispensed' | 'collected' | 'missed' | 'alarm' | 'log'; deviceId: string; at: string; doseId?: string; message?: string }
