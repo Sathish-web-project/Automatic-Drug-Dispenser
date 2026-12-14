@@ -61,7 +61,7 @@ export default function DispenserModel({
   const [pouchCapsules, setPouchCapsules] = useState(0)
   const [sensorColor, setSensorColor] = useState('#10b981')
   const [introHighlight, setIntroHighlight] = useState<string>('')
-  const [screenContent, setScreenContent] = useState<ScreenContent>({ mode: 'idle', timeText: '9:30 AM' })
+  const screenContentRef = useRef<ScreenContent>({ mode: 'idle', timeText: '9:30 AM' })
 
   const isExploded = view === 'Exploded' || animationMode === 'Exploded Assembly'
   const isInternal = view === 'Internal' || animationMode === 'Internal Mechanism'
@@ -310,12 +310,12 @@ export default function DispenserModel({
       ledMatRef.current.emissiveIntensity = isEmergency ? 1.6 + Math.sin(now * 11) * 0.9 : 1.2
     }
 
-    // Sync React state only when changed
+    // Sync refs & state only when changed
     if (nextPouchVisible !== pouchVisible) setPouchVisible(nextPouchVisible)
     if (nextPouchCapsules !== pouchCapsules) setPouchCapsules(nextPouchCapsules)
     if (nextSensorColor !== sensorColor) setSensorColor(nextSensorColor)
     if (nextIntro !== introHighlight) setIntroHighlight(nextIntro)
-    setScreenContent(nextScreen)
+    screenContentRef.current = nextScreen
   })
 
   const show = (id: string) => !hidden.includes(id)
@@ -400,7 +400,7 @@ export default function DispenserModel({
       {show('HW-004') && (
         <TouchscreenDisplay
           position={[ex(-0.15, 0.35, 0.9)[0] - 0.16, 3.4 + ex(0, 0.35, 0)[1], 0.95 + ex(0, 0, 0.9)[2]]}
-          content={screenContent}
+          contentRef={screenContentRef}
           emissiveIntensity={animationMode === 'Continuous Emergency Alarm' && !sensorCollected ? 1.0 : 0.8}
           onClick={(e) => {
             select('HW-004')(e)

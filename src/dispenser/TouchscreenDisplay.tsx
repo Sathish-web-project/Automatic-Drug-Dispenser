@@ -229,13 +229,13 @@ export function renderScreenCanvas(ctx: CanvasRenderingContext2D, w: number, h: 
 
 type Props = {
   position: [number, number, number]
-  content: ScreenContent
+  contentRef: React.MutableRefObject<ScreenContent>
   emissiveIntensity: number
   onClick: (e: ThreeEvent<MouseEvent>) => void
   children?: React.ReactNode
 }
 
-export default function TouchscreenDisplay({ position, content, emissiveIntensity, onClick, children }: Props) {
+export default function TouchscreenDisplay({ position, contentRef, emissiveIntensity, onClick, children }: Props) {
   const matRef = useRef<MeshStandardMaterial>(null)
 
   const { tex, canvas, ctx } = useMemo(() => {
@@ -252,7 +252,7 @@ export default function TouchscreenDisplay({ position, content, emissiveIntensit
   useEffect(() => () => tex.dispose(), [tex])
 
   useFrame(() => {
-    renderScreenCanvas(ctx, canvas.width, canvas.height, content)
+    renderScreenCanvas(ctx, canvas.width, canvas.height, contentRef.current)
     tex.needsUpdate = true
     if (matRef.current) matRef.current.emissiveIntensity = emissiveIntensity
   })
