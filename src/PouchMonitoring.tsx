@@ -65,8 +65,9 @@ export default function PouchMonitoring() {
   }
 
   const acknowledgeAlarm = (id: string) => {
+    // IMPORTANT: Admin acknowledgement records review but NEVER stops the physical alarm until pouch removal is confirmed
     setPouches((old) =>
-      old.map((p) => (p.id === id ? { ...p, alarmActive: false, status: 'Manually Reviewed' } : p))
+      old.map((p) => (p.id === id ? { ...p, status: 'Manually Reviewed', smsStatus: 'Ack (Alarm Active)' } : p))
     )
   }
 

@@ -62,6 +62,69 @@ app.post('/api/dispensing/requests', (req, res) => {
   }
 })
 
+type AlarmState = {
+  dispensingId: string
+  deviceId: string
+  alarmStatus: 'NORMAL' | 'OVERDUE' | 'ALARM_ACTIVE' | 'POUCH_REMOVED'
+  mp3Status: 'STOPPED' | 'PLAYING_LOOP'
+  pouchDetected: boolean
+  activatedAt: string | null
+  acknowledgedAt: string | null
+  stoppedAt: string | null
+}
+
+let activeAlarm: AlarmState = {
+  dispensingId: 'PCH-1041',
+  deviceId: 'SD-PROTO-001',
+  alarmStatus: 'NORMAL',
+  mp3Status: 'STOPPED',
+  pouchDetected: false,
+  activatedAt: null,
+  acknowledgedAt: null,
+  stoppedAt: null,
+}
+const alarmHistory: AlarmState[] = []
+
+app.get('/api/alarm/status', (_req, res) => res.json(activeAlarm))
+app.get('/api/alarm/history', (_req, res) => res.json(alarmHistory))
+
+app.post('/api/alarm/activate', (req, res) => {
+  const { dispensingId = 'PCH-1041', deviceId = 'SD-PROTO-001' } = req.body ?? {}
+  activeAlarm = {
+    dispensingId: String(dispensingId),
+    deviceId: String(deviceId),
+    alarmStatus: 'ALARM_ACTIVE',
+    mp3Status: 'PLAYING_LOOP',
+    pouchDetected: true,
+    activatedAt: new Date().toISOString(),
+    acknowledgedAt: null,
+    stoppedAt: null,
+  }
+  io.emit('alarm:updated', activeAlarm)
+  res.json(activeAlarm)
+})
+
+app.post('/api/alarm/acknowledge', (_req, res) => {
+  // Acknowledgement logs review timestamp, NEVER stops physical alarm while pouch is present
+  activeAlarm = { ...activeAlarm, acknowledgedAt: new Date().toISOString() }
+  io.emit('alarm:updated', activeAlarm)
+  res.json({ ...activeAlarm, note: 'Acknowledged; alarm continues until pouch removal sensor confirms.' })
+})
+
+app.post('/api/alarm/pouch-removed', (_req, res) => {
+  const stopped: AlarmState = {
+    ...activeAlarm,
+    alarmStatus: 'POUCH_REMOVED',
+    mp3Status: 'STOPPED',
+    pouchDetected: false,
+    stoppedAt: new Date().toISOString(),
+  }
+  alarmHistory.unshift(stopped)
+  activeAlarm = stopped
+  io.emit('alarm:updated', activeAlarm)
+  res.json(activeAlarm)
+})
+
 io.on('connection', (socket) => {
   console.log(`[Socket.IO] Client connected: ${socket.id}`)
 })
