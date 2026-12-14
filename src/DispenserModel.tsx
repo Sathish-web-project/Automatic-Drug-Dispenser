@@ -376,6 +376,21 @@ export default function DispenserModel({
   const show = (id: string) => !hidden.includes(id)
   const ex = (x: number, y: number, z: number): [number, number, number] =>
     isExploded ? [x, y, z] : [0, 0, 0]
+  const showLabels = labels && (isExploded || isInternal)
+  const partLabel = (id: string, fallback: string, pos: [number, number, number]) =>
+    showLabels ? (
+      <Html position={pos} center zIndexRange={[5, 1]} style={{ pointerEvents: 'none' }}>
+        <span
+          className={`whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold shadow-sm ${
+            selected === id
+              ? 'border-blue-600 bg-blue-600 text-white'
+              : 'border-blue-200 bg-white/95 text-blue-900'
+          }`}
+        >
+          {names?.[id] ?? fallback}
+        </span>
+      </Html>
+    ) : null
 
   return (
     <group ref={rootRef} position={[0, 0, 0]}>
@@ -522,13 +537,7 @@ export default function DispenserModel({
               roughness={0.12}
             />
           </mesh>
-          {isExploded && labels && (
-            <Html position={[0, 0.48, 0]} center style={{ pointerEvents: 'none' }}>
-              <span className="whitespace-nowrap rounded-md border border-blue-200 bg-white px-2 py-1 text-xs font-semibold text-blue-800 shadow-sm">
-                {names?.['HW-004'] ?? 'TFT Touchscreen'}
-              </span>
-            </Html>
-          )}
+          {partLabel('HW-004', 'TFT LCD Display', [0, 0.48, 0])}
         </group>
       )}
 
@@ -578,6 +587,7 @@ export default function DispenserModel({
               <meshStandardMaterial color={DARK_GREY} />
             </mesh>
           ))}
+          {partLabel('HW-006', 'Buzzer & Speaker', [0, 0.3, 0])}
         </group>
       )}
 
@@ -611,6 +621,7 @@ export default function DispenserModel({
               <meshStandardMaterial color={SILVER} metalness={0.65} roughness={0.25} />
             </mesh>
           ))}
+          {partLabel('HW-016', 'Transparent Front Door', [-0.6, 2.95, 0.95])}
         </group>
       )}
 
@@ -618,18 +629,24 @@ export default function DispenserModel({
       <group ref={carouselRef} position={[0, 1.24 + ex(0, 0.4, 0.8)[1], 0.05 + ex(0, 0, 0.8)[2]]}>
         {/* Central vertical shaft */}
         {show('HW-019') && (
-          <mesh position={[0, 0.82, 0]} castShadow onClick={select('HW-019')}>
-            <cylinderGeometry args={[0.12, 0.12, 1.64, 32]} />
-            <meshStandardMaterial {...matProps('HW-019', LIGHT_GREY, 0.3, 0.15)} />
-          </mesh>
+          <group>
+            <mesh position={[0, 0.82, 0]} castShadow onClick={select('HW-019')}>
+              <cylinderGeometry args={[0.12, 0.12, 1.64, 32]} />
+              <meshStandardMaterial {...matProps('HW-019', LIGHT_GREY, 0.3, 0.15)} />
+            </mesh>
+            {partLabel('HW-019', 'Central Rotating Shaft', [0, 1.45, 0])}
+          </group>
         )}
 
         {/* Circular carousel base */}
         {show('HW-017') && (
-          <mesh position={[0, 0, 0]} receiveShadow castShadow onClick={select('HW-017')}>
-            <cylinderGeometry args={[0.96, 0.98, 0.12, 48]} />
-            <meshStandardMaterial {...matProps('HW-017', WHITE_ABS, 0.35, 0.08)} />
-          </mesh>
+          <group>
+            <mesh position={[0, 0, 0]} receiveShadow castShadow onClick={select('HW-017')}>
+              <cylinderGeometry args={[0.96, 0.98, 0.12, 48]} />
+              <meshStandardMaterial {...matProps('HW-017', WHITE_ABS, 0.35, 0.08)} />
+            </mesh>
+            {partLabel('HW-017', 'Rotating Medicine Carousel', [0.85, 0.15, 0.5])}
+          </group>
         )}
 
         {/* 5 Individual Transparent Medicine Containers */}
@@ -700,6 +717,7 @@ export default function DispenserModel({
             <boxGeometry args={[0.88, 0.1, 0.28]} />
             <meshStandardMaterial color={DARK_GREY} roughness={0.7} />
           </mesh>
+          {partLabel('HW-022', 'Medicine Collection Tray', [0, 0.28, 0.2])}
         </group>
       )}
 
@@ -723,6 +741,7 @@ export default function DispenserModel({
             <boxGeometry args={[0.24, 0.04, 0.22]} />
             <meshStandardMaterial color={SILVER} metalness={0.7} roughness={0.25} />
           </mesh>
+          {partLabel('HW-001', 'ESP32 Board', [0, 0.22, 0])}
         </group>
       )}
 
@@ -736,6 +755,7 @@ export default function DispenserModel({
             <boxGeometry args={[0.16, 0.05, 0.16]} />
             <meshStandardMaterial color={DARK_GREY} />
           </mesh>
+          {partLabel('HW-003', 'Motor Driver', [0, 0.22, 0])}
         </group>
       )}
 
@@ -749,6 +769,7 @@ export default function DispenserModel({
             <cylinderGeometry args={[0.08, 0.08, 0.14, 20]} />
             <meshStandardMaterial color={SILVER} metalness={0.75} roughness={0.25} />
           </mesh>
+          {partLabel('HW-002', 'Stepper Motor', [0, 0.34, 0.25])}
         </group>
       )}
       {show('HW-023') && (
