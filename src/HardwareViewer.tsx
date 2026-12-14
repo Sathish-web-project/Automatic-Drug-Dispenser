@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Canvas, createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { ContactShadows, Environment, Html, OrbitControls, useGLTF } from '@react-three/drei'
-import { Box, Eye, EyeOff, Layers, Maximize, Minimize, Minus, Mouse, Play, Plus, RotateCcw, ScanLine } from 'lucide-react'
+import { Box, Eye, EyeOff, Layers, Maximize, Minimize, Minus, Mouse, Play, Plus, RotateCcw, ScanLine, Volume2, VolumeX } from 'lucide-react'
 import { ACESFilmicToneMapping, Box3, Color, MathUtils, Mesh, MeshStandardMaterial, Vector3, type Object3D } from 'three'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import DispenserModel, { type AnimationMode } from './DispenserModel'
@@ -215,6 +215,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
   const [animationMode, setAnimationMode] = useState<AnimationMode>('Product Introduction')
   const [screenActive, setScreenActive] = useState(false)
   const [transparentShell, setTransparentShell] = useState(false)
+  const [alarmMuted, setAlarmMuted] = useState(false)
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [action, setAction] = useState({ type: '', key: 0 })
   const holder = useRef<HTMLDivElement>(null)
@@ -230,6 +231,34 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
     document.addEventListener('fullscreenchange', change)
     return () => document.removeEventListener('fullscreenchange', change)
   }, [])
+
+  // Default audible emergency alarm using Web Audio API
+  useEffect(() => {
+    if (animationMode !== 'Emergency Alarm' || alarmMuted || reduced) return
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const beep = () => {
+      if (ctx.state === 'suspended') void ctx.resume()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(880, ctx.currentTime)
+      osc.frequency.setValueAtTime(660, ctx.currentTime + 0.16)
+      gain.gain.setValueAtTime(0.08, ctx.currentTime)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start()
+      osc.stop(ctx.currentTime + 0.34)
+    }
+    beep()
+    const interval = setInterval(beep, 900)
+    return () => {
+      clearInterval(interval)
+      void ctx.close()
+    }
+  }, [animationMode, alarmMuted, reduced])
 
   const operate = (type: string) => setAction((a) => ({ type, key: a.key + 1 }))
   const tool = 'grid size-11 place-items-center text-slate-600 hover:bg-blue-50 hover:text-brand'
@@ -321,6 +350,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
           ))}
           <button type="button" className={tool} title="Toggle part labels" aria-label="Toggle part labels" aria-pressed={labels} onClick={() => setLabels(!labels)}>{labels ? <Eye size={17} /> : <EyeOff size={17} />}</button>
           <button type="button" className={`${tool} ${transparentShell ? 'bg-blue-50 text-brand' : ''}`} title="Transparent enclosure" aria-label="Transparent enclosure" aria-pressed={transparentShell} onClick={() => setTransparentShell(!transparentShell)}><Layers size={17} /></button>
+          <button type="button" className={`${tool} ${alarmMuted ? 'text-slate-400' : 'text-brand'}`} title={alarmMuted ? 'Unmute alarm' : 'Mute alarm'} aria-label={alarmMuted ? 'Unmute alarm' : 'Mute alarm'} aria-pressed={!alarmMuted} onClick={() => setAlarmMuted(!alarmMuted)}>{alarmMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}</button>
           <button type="button" className={`${tool} ${spin ? 'bg-blue-50 text-brand' : ''}`} title="Auto rotate" aria-label="Auto rotate" aria-pressed={spin && !reduced} disabled={reduced} onClick={() => setSpin(!spin)}><ScanLine size={17} /></button>
         </div>
         <div className="pointer-events-none absolute bottom-3 left-4 flex max-w-[75%] items-center gap-2 rounded-md bg-white/90 px-2.5 py-1.5 text-xs font-medium text-slate-700">
