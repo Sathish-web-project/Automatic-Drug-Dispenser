@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AlertTriangle, BellRing, CheckCircle2, Clock, Mail, MessageSquare, PackageCheck } from 'lucide-react'
 import { Badge, button, card } from './ui'
+import { formatISTTime } from './utils/istTime'
 
 type PouchRecord = {
   id: string
@@ -80,7 +81,7 @@ export default function PouchMonitoring() {
             Medicine Collection Monitoring
           </h2>
           <p className="mt-0.5 text-xs text-muted">
-            Hanging pouch sensor tracking, configurable pickup countdown, and overdue emergency alerts (Simulation Mode).
+            Hanging pouch sensor tracking, configurable pickup countdown, and overdue emergency alerts · Current IST: <strong className="text-ink">{formatISTTime(now, true)} IST</strong>
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold text-muted">

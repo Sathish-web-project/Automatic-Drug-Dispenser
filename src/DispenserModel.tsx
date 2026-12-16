@@ -5,6 +5,7 @@ import { CanvasTexture, Color, Group, MathUtils, Mesh, MeshStandardMaterial, SRG
 import { MedicinePouch, PouchHolder, PouchSensor } from './dispenser/MedicinePouchAssembly'
 import TouchscreenDisplay from './dispenser/TouchscreenDisplay'
 import type { AnimationMode, DispenserModelProps, ScreenContent } from './dispenser/types'
+import { formatISTTime } from './utils/istTime'
 
 export type { AnimationMode, DispenserModelProps }
 
@@ -130,9 +131,10 @@ export default function DispenserModel({
     let nextPouchCapsules = 0
     let nextSensorColor = '#10b981'
     let nextIntro = ''
+    const istNow = `${formatISTTime(Date.now())} IST`
     let nextScreen: ScreenContent = {
       mode: 'idle',
-      timeText: '9:30 AM',
+      timeText: istNow,
       highlightReminder: screenActive,
     }
 
@@ -171,7 +173,7 @@ export default function DispenserModel({
       // STRICT: Empty pouch only, NO capsules!
       nextPouchVisible = true
       nextPouchCapsules = 0
-      nextScreen = { mode: 'positioned', timeText: '9:30 AM' }
+      nextScreen = { ...nextScreen, mode: 'positioned' }
       if (pouchRef.current) {
         const move = MathUtils.clamp(elapsed / 2.2, 0, 1)
         const ease = 1 - Math.pow(1 - move, 3)
@@ -181,7 +183,7 @@ export default function DispenserModel({
       // STRICT: Filled pouch stationary, NO dispensing, NO removal!
       nextPouchVisible = true
       nextPouchCapsules = 3
-      nextScreen = { mode: 'ready', timeText: '9:30 AM', countdownText: formatMMSS(countdownSeconds) }
+      nextScreen = { ...nextScreen, mode: 'ready', countdownText: formatMMSS(countdownSeconds) }
       if (pouchRef.current) pouchRef.current.position.set(0, 0.8, 1.06)
     } else if (animationMode === 'Pouch Hanging') {
       // STEP 1 (0..2s): Empty pouch onto holder
@@ -211,7 +213,7 @@ export default function DispenserModel({
         if (pouchRef.current) pouchRef.current.position.set(0, 0.8, 1.06)
         nextPouchCapsules = 2
         nextIntro = 'Step 3: Ready — Waiting for Collection'
-        nextScreen = { mode: 'ready', timeText: '9:30 AM', countdownText: formatMMSS(countdownSeconds) }
+        nextScreen = { ...nextScreen, mode: 'ready', countdownText: formatMMSS(countdownSeconds) }
       }
     } else if (animationMode === 'Collection Countdown') {
       nextPouchVisible = true
@@ -224,7 +226,7 @@ export default function DispenserModel({
         nextPouchVisible = true
         nextSensorColor = '#3b82f6'
         if (pouchRef.current) pouchRef.current.position.set(0, 0.8, 1.06)
-        nextScreen = { mode: 'ready', timeText: '9:30 AM', countdownText: formatMMSS(countdownSeconds) }
+        nextScreen = { ...nextScreen, mode: 'ready', countdownText: formatMMSS(countdownSeconds) }
       } else if (elapsed < 3.6) {
         nextPouchVisible = true
         nextSensorColor = '#22c55e'
