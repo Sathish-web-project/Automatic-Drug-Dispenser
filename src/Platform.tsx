@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, AlertTriangle, ArrowRight, Bell, Box, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Download, Edit, Eye, HeartPulse, History, Network, Pill, Plus, Search, ShieldCheck, Trash2, Users, Wifi } from 'lucide-react'
+import { Activity, AlertTriangle, ArrowRight, Bell, BellRing, Box, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Download, Edit, Eye, EyeOff, HeartPulse, History, Lock, Mail, Network, Phone, Pill, Plus, Search, ShieldCheck, Trash2, User, Users, Wifi } from 'lucide-react'
 import HardwareViewer from './HardwareViewer'
 import { DeviceStatus } from './HardwareArchitecture'
 import type { View } from './hardware'
@@ -232,7 +232,7 @@ export function PublicPage({navigate}:{navigate:(p:string)=>void}){
 }
 
 export function AuthPage({page,navigate,onSignIn}:{page:string;navigate:(p:string)=>void;onSignIn:(name:string)=>void}){
-  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('')
+  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[showPw,setShowPw]=useState(false)
   const registering=page==='Registration', forgot=page==='Forgot password',reset=page==='Reset password'
   const submit=(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault();setError('');setMessage('')
@@ -240,14 +240,51 @@ export function AuthPage({page,navigate,onSignIn}:{page:string;navigate:(p:strin
     if((registering||reset)&&data.get('password')!==data.get('confirm'))return setError('Passwords do not match.')
     setBusy(true);setTimeout(()=>{setBusy(false);if(forgot)setMessage('Reset request preview complete. No email was sent.');else if(reset)setMessage('Password reset preview complete. No password was saved.');else {const label=String(data.get('name')||'Alex Morgan');onSignIn(label);navigate('Dashboard')}},450)
   }
-  return <main className="grid min-h-screen place-items-center bg-workspace p-5"><section className={`${card} w-full max-w-md p-6 sm:p-8`}><Logo onClick={()=>navigate('Home')}/><h1 className="mt-5 text-2xl font-extrabold tracking-tight">{registering?'Get started':page}</h1><p className="mt-2 text-sm text-muted">Authentication preview only. Do not enter real credentials. No accounts, passwords, or reset emails are stored or sent.</p><form className="mt-5 grid gap-3" onSubmit={submit}>
-    {registering&&<Field title="Full name"><input required name="name" className={input} autoComplete="off"/></Field>}
-    {!reset&&<Field title="Email address"><input required name="email" type="email" className={input} placeholder="demo@example.com" autoComplete="off"/></Field>}
-    {registering&&<Field title="Phone number"><input required name="phone" type="tel" className={input} autoComplete="off"/></Field>}
-    {!forgot&&<Field title="Password"><input required name="password" type="password" minLength={8} className={input} autoComplete="new-password"/></Field>}
-    {(registering||reset)&&<Field title="Confirm password"><input required name="confirm" type="password" minLength={8} className={input} autoComplete="new-password"/></Field>}
-    {page==='Login'&&<div className="flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="remember"/>Remember me (preview)</label><button type="button" className="min-h-11 text-sm font-semibold text-brand" onClick={()=>navigate('Forgot password')}>Forgot password?</button></div>}
-    {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}{message&&<p role="status" className="text-sm text-emerald-800">{message}</p>}
-    <button type="submit" className={`${primary} disabled:bg-slate-600`} disabled={busy}>{busy?'Working…':forgot?'Preview reset request':reset?'Preview password reset':registering?'Enter demo workspace':'Log in to demo'}</button>
-  </form><div className="mt-3 flex flex-wrap gap-3 text-sm font-semibold text-brand">{(page==='Login'?['Registration','Home']:forgot?['Login','Reset password']:['Login','Home']).map(p=><button key={p} type="button" className="min-h-11" onClick={()=>navigate(p)}>{p}</button>)}</div></section></main>
+  return <main className="grid min-h-screen bg-workspace lg:grid-cols-[1.05fr_1fr]">
+    <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0f1f3d] p-10 text-white lg:flex xl:p-14">
+      <div className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-blue-500/20 blur-3xl"/>
+      <div className="pointer-events-none absolute -bottom-24 -left-24 size-96 rounded-full bg-cyan-400/15 blur-3xl"/>
+      <div className="relative z-10">
+        <button type="button" onClick={()=>navigate('Home')} className="inline-flex items-center gap-2.5 text-left">
+          <span className="grid size-10 place-items-center rounded-xl bg-brand text-white shadow-sm"><HeartPulse size={20}/></span>
+          <span className="text-xl font-extrabold tracking-tight">Smart<span className="text-blue-400">Dose</span></span>
+        </button>
+        <div className="mt-12 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-200">
+          <span className="size-1.5 rounded-full bg-emerald-400"/>ESP32 + MQTT Ready · 3D Hardware Twin
+        </div>
+        <h2 className="mt-5 max-w-md text-3xl leading-tight font-extrabold tracking-tight xl:text-4xl">Precision Medication Management &amp; Real-Time IoT Monitoring</h2>
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">Coordinate patient schedules, monitor hanging medicine pouch collection, and inspect your 3D dispenser hardware in one unified clinical platform.</p>
+      </div>
+      <div className="relative z-10 grid gap-4 border-t border-white/10 pt-8 text-sm">
+        <div className="flex items-start gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-blue-400"/><div><p className="font-semibold">Role-Based Clinical Access</p><p className="text-xs text-slate-400">Dedicated workflows for Admins, Caregivers, and Patients.</p></div></div>
+        <div className="flex items-start gap-3"><Activity size={18} className="mt-0.5 shrink-0 text-emerald-400"/><div><p className="font-semibold">Sensor-Confirmed Dispensing</p><p className="text-xs text-slate-400">Real-time pouch presence detection and pickup countdowns.</p></div></div>
+        <div className="flex items-start gap-3"><BellRing size={18} className="mt-0.5 shrink-0 text-amber-400"/><div><p className="font-semibold">Overdue Emergency Alerts</p><p className="text-xs text-slate-400">Continuous device alarm and caregiver notifications.</p></div></div>
+      </div>
+    </aside>
+    <div className="grid place-items-center p-5 sm:p-8">
+      <section className={`${card} w-full max-w-[460px] p-6 sm:p-8`}>
+        <div className="flex items-center justify-between gap-2 lg:hidden"><Logo onClick={()=>navigate('Home')}/></div>
+        {(page==='Login'||page==='Registration')&&<div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 lg:mt-0">
+          <button type="button" onClick={()=>navigate('Login')} className={`rounded-md py-2 text-xs font-bold transition ${page==='Login'?'bg-white text-ink shadow-xs':'text-muted hover:text-ink'}`}>Sign In</button>
+          <button type="button" onClick={()=>navigate('Registration')} className={`rounded-md py-2 text-xs font-bold transition ${page==='Registration'?'bg-white text-ink shadow-xs':'text-muted hover:text-ink'}`}>Create Account</button>
+        </div>}
+        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-ink">{registering?'Create your account':page==='Login'?'Welcome back':page}</h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">Authentication preview only. Do not enter real credentials. No accounts, passwords, or reset emails are stored or sent.</p>
+        <form className="mt-5 grid gap-3.5" onSubmit={submit}>
+          {registering&&<Field title="Full name"><div className="relative"><User size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="name" className={`${input} pl-9`} placeholder="Alex Morgan" autoComplete="off"/></div></Field>}
+          {!reset&&<Field title="Email address"><div className="relative"><Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="email" type="email" className={`${input} pl-9`} placeholder="demo@example.com" autoComplete="off"/></div></Field>}
+          {registering&&<Field title="Phone number"><div className="relative"><Phone size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="phone" type="tel" className={`${input} pl-9`} placeholder="+1 (555) 014-8820" autoComplete="off"/></div></Field>}
+          {!forgot&&<Field title="Password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="password" type={showPw?'text':'password'} minLength={8} className={`${input} pr-10 pl-9`} placeholder="••••••••" autoComplete="new-password"/><button type="button" onClick={()=>setShowPw(s=>!s)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">{showPw?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></Field>}
+          {(registering||reset)&&<Field title="Confirm password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="confirm" type={showPw?'text':'password'} minLength={8} className={`${input} pl-9`} placeholder="••••••••" autoComplete="new-password"/></div></Field>}
+          {page==='Login'&&<div className="flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-10 items-center gap-2 text-xs font-medium text-muted"><input type="checkbox" name="remember" className="rounded border-line"/>Remember me (preview)</label><button type="button" className="min-h-10 text-xs font-semibold text-brand hover:underline" onClick={()=>navigate('Forgot password')}>Forgot password?</button></div>}
+          {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{error}</p>}
+          {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{message}</p>}
+          <button type="submit" className={`${primary} mt-1 w-full disabled:bg-slate-600`} disabled={busy}>{busy?'Working…':forgot?'Preview reset request':reset?'Preview password reset':registering?'Enter demo workspace':'Log in to demo'}<ArrowRight size={16}/></button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs font-semibold text-brand">
+          {(page==='Login'?['Registration','Home']:forgot?['Login','Reset password']:['Login','Home']).map(p=><button key={p} type="button" className="hover:underline" onClick={()=>navigate(p)}>{p==='Home'?'← Back to Home':p}</button>)}
+        </div>
+      </section>
+    </div>
+  </main>
 }
