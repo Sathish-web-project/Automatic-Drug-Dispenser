@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BarChart3, Bell, CalendarDays, ChevronDown, ChevronRight, ExternalLink, History, LayoutDashboard, LogOut, Menu, Pill, Search, Settings, Smartphone, Users, X, Boxes } from 'lucide-react'
 import HardwareArchitecture from './HardwareArchitecture'
+import UserManagement from './UserManagement'
 import { AuthPage, Logo, PublicPage, usePlatform, WorkspacePage } from './Platform'
 import { button } from './ui'
 
 const groups=[
   {name:'Workspace',items:[['Dashboard',LayoutDashboard],['Patients',Users],['Medicines',Pill],['Medicine Schedule',CalendarDays]]},
   {name:'Device management',items:[['Devices',Smartphone],['Hardware Architecture',Boxes],['Dispensing History',History]]},
-  {name:'Insights',items:[['Notifications',Bell],['Reports',BarChart3],['Settings',Settings]]},
+  {name:'Insights',items:[['Notifications',Bell],['Reports',BarChart3],['User Management',Users],['Settings',Settings]]},
 ] as const
 const names=groups.flatMap(g=>g.items.map(([name])=>name))
-const publicPages=['Home','Login','Registration','Forgot password','Reset password']
+const publicPages=['Home','Login']
 const slug=(s:string)=>s.toLowerCase().replaceAll(' ','-')
 const getPage=()=>[...names,...publicPages].find(p=>slug(p)===location.hash.slice(1).split('/')[0])??'Hardware Architecture'
 
@@ -62,7 +63,8 @@ export default function App(){
         </header>
         <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-6">
           <div hidden={page!=='Hardware Architecture'}><HardwareArchitecture device={{state:s.deviceState,online:s.online,name:s.deviceName}}/></div>
-          {!publicView&&page!=='Hardware Architecture'&&<WorkspacePage {...{page,s,query}} navigate={go}/>}
+          {page==='User Management'&&<UserManagement/>}
+          {!publicView&&page!=='Hardware Architecture'&&page!=='User Management'&&<WorkspacePage {...{page,s,query}} navigate={go}/>}
         </main>
       </div>
     </div>

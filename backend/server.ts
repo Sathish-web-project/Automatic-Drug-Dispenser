@@ -26,23 +26,173 @@ app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }))
 const mqttService = new MqttService(io)
 mqttService.connect()
 
+type AppUser = {
+  id: string
+  full_name: string
+  email: string
+  password_hash: string
+  role: 'Admin' | 'User'
+  status: 'Active' | 'Inactive'
+  created_at: string
+  updated_at: string
+  last_login: string | null
+}
+
+const usersStore: AppUser[] = []
+const failedAttempts = new Map<string, { count: number; lockedUntil: number }>()
+
+const sanitizeUser = (u: AppUser) => ({
+  id: u.id,
+  full_name: u.full_name,
+  email: u.email,
+  role: u.role,
+  status: u.status,
+  created_at: u.created_at,
+  updated_at: u.updated_at,
+  last_login: u.last_login,
+})
+
+function requireAuth(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const cookieHeader = req.headers.cookie || ''
+  const cookieToken = cookieHeader.split(';').map((c) => c.trim()).find((c) => c.startsWith('sd_token='))?.slice(9)
+  const bearer = req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : undefined
+  const token = cookieToken || bearer
+  if (!token) return res.status(401).json({ error: 'Authentication required' })
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as { id: string; email: string; role: 'Admin' | 'User' }
+    ;(req as express.Request & { user?: typeof payload }).user = payload
+    next()
+  } catch {
+    res.status(401).json({ error: 'Invalid or expired session' })
+  }
+}
+
+function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+  const user = (req as express.Request & { user?: { role: string } }).user
+  if (!user || user.role !== 'Admin') return res.status(403).json({ error: 'Administrator access required' })
+  next()
+}
+
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', service: 'smart-medi-dispenser-api', timestamp: new Date().toISOString() })
 })
 
-app.post('/api/auth/register', async (req, res) => {
-  const { fullName, email, password, role = 'Patient' } = req.body ?? {}
-  if (!fullName || !email || !password) return res.status(400).json({ error: 'fullName, email, and password are required' })
-  const passwordHash = await bcrypt.hash(String(password), 10)
-  const token = jwt.sign({ email, role }, JWT_SECRET, { expiresIn: '7d' })
-  res.status(201).json({ user: { fullName, email, role }, passwordHashStored: Boolean(passwordHash), token })
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, message: { error: 'Too many login attempts. Try again later.' } })
+
+app.post('/api/auth/login', loginLimiter, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase()
+  const password = String(req.body?.password || '')
+  if (!email || !password) return res.status(400).json({ error: 'Email and password are required.' })
+
+  const lock = failedAttempts.get(email)
+  if (lock && lock.lockedUntil > Date.now()) {
+    return res.status(429).json({ error: 'Account temporarily locked due to repeated failed attempts.' })
+  }
+
+  const user = usersStore.find((u) => u.email === email)
+  if (!user) {
+    failedAttempts.set(email, { count: (lock?.count || 0) + 1, lockedUntil: (lock?.count || 0) + 1 >= 5 ? Date.now() + 5 * 60_000 : 0 })
+    return res.status(401).json({ error: 'Invalid email or password.' })
+  }
+  if (user.status !== 'Active') {
+    return res.status(403).json({ error: 'Account is inactive. Contact your administrator.' })
+  }
+  const ok = await bcrypt.compare(password, user.password_hash)
+  if (!ok) {
+    const nextCount = (lock?.count || 0) + 1
+    failedAttempts.set(email, { count: nextCount, lockedUntil: nextCount >= 5 ? Date.now() + 5 * 60_000 : 0 })
+    return res.status(401).json({ error: 'Invalid email or password.' })
+  }
+
+  failedAttempts.delete(email)
+  user.last_login = new Date().toISOString()
+  const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '8h' })
+  res.cookie('sd_token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 3600 * 1000 })
+  res.json({ user: sanitizeUser(user) })
 })
 
-app.post('/api/auth/login', async (req, res) => {
-  const { email, password } = req.body ?? {}
-  if (!email || !password) return res.status(400).json({ error: 'email and password are required' })
-  const token = jwt.sign({ email, role: 'Admin' }, JWT_SECRET, { expiresIn: '7d' })
-  res.json({ token, user: { email, role: 'Admin' } })
+app.post('/api/auth/logout', (_req, res) => {
+  res.clearCookie('sd_token', { httpOnly: true, sameSite: 'lax' })
+  res.json({ status: 'logged_out' })
+})
+
+app.get('/api/auth/me', requireAuth, (req, res) => {
+  const authUser = (req as express.Request & { user?: { id: string } }).user
+  const user = usersStore.find((u) => u.id === authUser?.id)
+  if (!user || user.status !== 'Active') return res.status(401).json({ error: 'Session invalid' })
+  res.json({ user: sanitizeUser(user) })
+})
+
+// Admin-only User Management endpoints
+app.get('/api/admin/users', requireAuth, requireAdmin, (_req, res) => {
+  res.json({ users: usersStore.map(sanitizeUser) })
+})
+
+app.get('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
+  const user = usersStore.find((u) => u.id === req.params.id)
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  res.json({ user: sanitizeUser(user) })
+})
+
+app.post('/api/admin/users', requireAuth, requireAdmin, async (req, res) => {
+  const full_name = String(req.body?.full_name || '').trim()
+  const email = String(req.body?.email || '').trim().toLowerCase()
+  const password = String(req.body?.password || '')
+  const role = req.body?.role === 'Admin' ? 'Admin' : 'User'
+  if (!full_name || !email || password.length < 8) {
+    return res.status(400).json({ error: 'Valid full name, email, and password (min 8 chars) are required.' })
+  }
+  if (usersStore.some((u) => u.email === email)) {
+    return res.status(409).json({ error: 'A user with this email already exists.' })
+  }
+  const now = new Date().toISOString()
+  const created: AppUser = {
+    id: crypto.randomUUID(),
+    full_name,
+    email,
+    password_hash: await bcrypt.hash(password, 12),
+    role,
+    status: 'Active',
+    created_at: now,
+    updated_at: now,
+    last_login: null,
+  }
+  usersStore.unshift(created)
+  res.status(201).json({ user: sanitizeUser(created), message: 'User created successfully.' })
+})
+
+app.put('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
+  const user = usersStore.find((u) => u.id === req.params.id)
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  if (req.body?.full_name) user.full_name = String(req.body.full_name).trim()
+  if (req.body?.role === 'Admin' || req.body?.role === 'User') user.role = req.body.role
+  user.updated_at = new Date().toISOString()
+  res.json({ user: sanitizeUser(user) })
+})
+
+app.patch('/api/admin/users/:id/status', requireAuth, requireAdmin, (req, res) => {
+  const user = usersStore.find((u) => u.id === req.params.id)
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  user.status = req.body?.status === 'Inactive' ? 'Inactive' : 'Active'
+  user.updated_at = new Date().toISOString()
+  res.json({ user: sanitizeUser(user) })
+})
+
+app.patch('/api/admin/users/:id/reset-password', requireAuth, requireAdmin, async (req, res) => {
+  const user = usersStore.find((u) => u.id === req.params.id)
+  if (!user) return res.status(404).json({ error: 'User not found' })
+  const password = String(req.body?.password || '')
+  if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters.' })
+  user.password_hash = await bcrypt.hash(password, 12)
+  user.updated_at = new Date().toISOString()
+  res.json({ message: 'Password reset successfully.' })
+})
+
+app.delete('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
+  const idx = usersStore.findIndex((u) => u.id === req.params.id)
+  if (idx === -1) return res.status(404).json({ error: 'User not found' })
+  usersStore.splice(idx, 1)
+  res.json({ message: 'User deleted.' })
 })
 
 app.post('/api/dispensing/requests', (req, res) => {

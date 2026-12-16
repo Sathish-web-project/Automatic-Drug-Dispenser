@@ -231,14 +231,16 @@ export function PublicPage({navigate}:{navigate:(p:string)=>void}){
     <section id="About" className="border-t border-line py-10"><h2 className="text-2xl font-bold">About SmartDose</h2><p className="mt-2 text-sm text-muted">A medication-management prototype for exploring caregiver workflows and dispenser design. It is not connected to a physical device.</p></section><section id="Contact" className="border-t border-line py-10"><h2 className="text-2xl font-bold">Contact</h2><p className="mt-2 text-sm text-muted">No support inbox is connected to this prototype. Explore the demo workspace to review the platform.</p><button type="button" className={`${button} mt-3`} onClick={()=>navigate('Dashboard')}>Open demo workspace</button></section></main></div>
 }
 
-export function AuthPage({page,navigate,onSignIn}:{page:string;navigate:(p:string)=>void;onSignIn:(name:string)=>void}){
-  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(''),[showPw,setShowPw]=useState(false)
-  const registering=page==='Registration', forgot=page==='Forgot password',reset=page==='Reset password'
+export function AuthPage({navigate,onSignIn}:{page?:string;navigate:(p:string)=>void;onSignIn:(name:string)=>void}){
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[showPw,setShowPw]=useState(false)
   const submit=(e:FormEvent<HTMLFormElement>)=>{
-    e.preventDefault();setError('');setMessage('')
+    e.preventDefault();setError('')
     const data=new FormData(e.currentTarget)
-    if((registering||reset)&&data.get('password')!==data.get('confirm'))return setError('Passwords do not match.')
-    setBusy(true);setTimeout(()=>{setBusy(false);if(forgot)setMessage('Reset request preview complete. No email was sent.');else if(reset)setMessage('Password reset preview complete. No password was saved.');else {const label=String(data.get('name')||'Alex Morgan');onSignIn(label);navigate('Dashboard')}},450)
+    const email=String(data.get('email')||'').trim()
+    const password=String(data.get('password')||'')
+    if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return setError('Please enter a valid email address.')
+    if(!password)return setError('Please enter your password.')
+    setBusy(true);setTimeout(()=>{setBusy(false);onSignIn(email.split('@')[0]||'Admin');navigate('Dashboard')},400)
   }
   return <main className="grid min-h-screen bg-workspace lg:grid-cols-[1.05fr_1fr]">
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0f1f3d] p-10 text-white lg:flex xl:p-14">
@@ -250,39 +252,32 @@ export function AuthPage({page,navigate,onSignIn}:{page:string;navigate:(p:strin
           <span className="text-xl font-extrabold tracking-tight">Smart<span className="text-blue-400">Dose</span></span>
         </button>
         <div className="mt-12 inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-200">
-          <span className="size-1.5 rounded-full bg-emerald-400"/>ESP32 + MQTT Ready · 3D Hardware Twin
+          <span className="size-1.5 rounded-full bg-emerald-400"/>Admin-Controlled Access · ESP32 + MQTT Ready
         </div>
         <h2 className="mt-5 max-w-md text-3xl leading-tight font-extrabold tracking-tight xl:text-4xl">Precision Medication Management &amp; Real-Time IoT Monitoring</h2>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">Coordinate patient schedules, monitor hanging medicine pouch collection, and inspect your 3D dispenser hardware in one unified clinical platform.</p>
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">Accounts are provisioned exclusively by your system administrator. Sign in with your assigned credentials to access SmartDose.</p>
       </div>
       <div className="relative z-10 grid gap-4 border-t border-white/10 pt-8 text-sm">
-        <div className="flex items-start gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-blue-400"/><div><p className="font-semibold">Role-Based Clinical Access</p><p className="text-xs text-slate-400">Dedicated workflows for Admins, Caregivers, and Patients.</p></div></div>
+        <div className="flex items-start gap-3"><ShieldCheck size={18} className="mt-0.5 shrink-0 text-blue-400"/><div><p className="font-semibold">Admin-Controlled Provisioning</p><p className="text-xs text-slate-400">Public registration is disabled. Only authorized users can sign in.</p></div></div>
         <div className="flex items-start gap-3"><Activity size={18} className="mt-0.5 shrink-0 text-emerald-400"/><div><p className="font-semibold">Sensor-Confirmed Dispensing</p><p className="text-xs text-slate-400">Real-time pouch presence detection and pickup countdowns.</p></div></div>
         <div className="flex items-start gap-3"><BellRing size={18} className="mt-0.5 shrink-0 text-amber-400"/><div><p className="font-semibold">Overdue Emergency Alerts</p><p className="text-xs text-slate-400">Continuous device alarm and caregiver notifications.</p></div></div>
       </div>
     </aside>
     <div className="grid place-items-center p-5 sm:p-8">
-      <section className={`${card} w-full max-w-[460px] p-6 sm:p-8`}>
+      <section className={`${card} w-full max-w-[440px] p-6 sm:p-8`}>
         <div className="flex items-center justify-between gap-2 lg:hidden"><Logo onClick={()=>navigate('Home')}/></div>
-        {(page==='Login'||page==='Registration')&&<div className="mt-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 lg:mt-0">
-          <button type="button" onClick={()=>navigate('Login')} className={`rounded-md py-2 text-xs font-bold transition ${page==='Login'?'bg-white text-ink shadow-xs':'text-muted hover:text-ink'}`}>Sign In</button>
-          <button type="button" onClick={()=>navigate('Registration')} className={`rounded-md py-2 text-xs font-bold transition ${page==='Registration'?'bg-white text-ink shadow-xs':'text-muted hover:text-ink'}`}>Create Account</button>
-        </div>}
-        <h1 className="mt-5 text-2xl font-extrabold tracking-tight text-ink">{registering?'Create your account':page==='Login'?'Welcome back':page}</h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">Authentication preview only. Do not enter real credentials. No accounts, passwords, or reset emails are stored or sent.</p>
-        <form className="mt-5 grid gap-3.5" onSubmit={submit}>
-          {registering&&<Field title="Full name"><div className="relative"><User size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="name" className={`${input} pl-9`} placeholder="Alex Morgan" autoComplete="off"/></div></Field>}
-          {!reset&&<Field title="Email address"><div className="relative"><Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="email" type="email" className={`${input} pl-9`} placeholder="demo@example.com" autoComplete="off"/></div></Field>}
-          {registering&&<Field title="Phone number"><div className="relative"><Phone size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="phone" type="tel" className={`${input} pl-9`} placeholder="+1 (555) 014-8820" autoComplete="off"/></div></Field>}
-          {!forgot&&<Field title="Password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="password" type={showPw?'text':'password'} minLength={8} className={`${input} pr-10 pl-9`} placeholder="••••••••" autoComplete="new-password"/><button type="button" onClick={()=>setShowPw(s=>!s)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">{showPw?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></Field>}
-          {(registering||reset)&&<Field title="Confirm password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="confirm" type={showPw?'text':'password'} minLength={8} className={`${input} pl-9`} placeholder="••••••••" autoComplete="new-password"/></div></Field>}
-          {page==='Login'&&<div className="flex flex-wrap items-center justify-between gap-2"><label className="flex min-h-10 items-center gap-2 text-xs font-medium text-muted"><input type="checkbox" name="remember" className="rounded border-line"/>Remember me (preview)</label><button type="button" className="min-h-10 text-xs font-semibold text-brand hover:underline" onClick={()=>navigate('Forgot password')}>Forgot password?</button></div>}
+        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink lg:mt-0">Sign In</h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">Enter your administrator-issued email and password to access SmartDose.</p>
+        <form className="mt-5 grid gap-3.5" onSubmit={submit} noValidate>
+          <Field title="Email address"><div className="relative"><Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="email" type="email" className={`${input} pl-9`} placeholder="user@smartdose.health" autoComplete="email"/></div></Field>
+          <Field title="Password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="password" type={showPw?'text':'password'} className={`${input} pr-10 pl-9`} placeholder="••••••••" autoComplete="current-password"/><button type="button" onClick={()=>setShowPw(s=>!s)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">{showPw?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></Field>
+          <label className="flex min-h-9 items-center gap-2 text-xs font-medium text-muted"><input type="checkbox" name="remember" className="rounded border-line"/>Remember me</label>
           {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{error}</p>}
-          {message&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{message}</p>}
-          <button type="submit" className={`${primary} mt-1 w-full disabled:bg-slate-600`} disabled={busy}>{busy?'Working…':forgot?'Preview reset request':reset?'Preview password reset':registering?'Enter demo workspace':'Log in to demo'}<ArrowRight size={16}/></button>
+          <button type="submit" className={`${primary} mt-1 w-full disabled:bg-slate-600`} disabled={busy}>{busy?'Signing in…':'Sign In'}<ArrowRight size={16}/></button>
         </form>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-xs font-semibold text-brand">
-          {(page==='Login'?['Registration','Home']:forgot?['Login','Reset password']:['Login','Home']).map(p=><button key={p} type="button" className="hover:underline" onClick={()=>navigate(p)}>{p==='Home'?'← Back to Home':p}</button>)}
+        <div className="mt-4 flex items-center justify-between border-t border-line pt-4 text-xs text-muted">
+          <span>Need an account? Contact your Admin.</span>
+          <button type="button" className="font-semibold text-brand hover:underline" onClick={()=>navigate('Home')}>← Home</button>
         </div>
       </section>
     </div>
