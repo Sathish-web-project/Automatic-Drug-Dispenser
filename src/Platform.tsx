@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, ArrowRight, Bell, BellRing, Box, CalendarDays,
 import HardwareViewer from './HardwareViewer'
 import { DeviceStatus } from './HardwareArchitecture'
 import PatientsPage from './PatientsPage'
+import MedicinesPage from './MedicinesPage'
 import type { View } from './hardware'
 import { Badge, button, card, Field, input, Modal, primary } from './ui'
 
@@ -228,7 +229,7 @@ function Settings({s,navigate}:{s:PlatformState;navigate:(p:string)=>void}){
 
 export function WorkspacePage({page,s,query,navigate}:{page:string;s:PlatformState;query:string;navigate:(p:string)=>void}){
   const title=page==='Dashboard'?`Welcome, ${s.profile.split(' ')[0]}`:page
-  return <>{page!=='Patients'&&<div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+  return <>{page!=='Patients'&&page!=='Medicines'&&<div className="mb-5 flex flex-wrap items-end justify-between gap-4">
       <div>
         <div className="mb-2 text-xs font-bold tracking-[.13em] text-blue-700 uppercase">SmartDose workspace</div>
         <h1 className="text-3xl font-extrabold tracking-[-.04em] text-[#14213d]">{title}</h1>
@@ -241,7 +242,7 @@ export function WorkspacePage({page,s,query,navigate}:{page:string;s:PlatformSta
         <button type="button" className={button} onClick={()=>navigate('Devices')}><Plus size={15} className="text-brand"/>Add Device</button>
       </div>}
     </div>}
-    {page==='Dashboard'?<Dashboard s={s} navigate={navigate}/>:page==='Patients'?<PatientsPage s={s} query={query} navigate={navigate}/>:page==='Medicines'?<RecordPage key={page} kind="medicine" s={s} query={query}/>:page==='Medicine Schedule'?<Schedule s={s} query={query}/>:page==='Devices'?<Devices s={s} navigate={navigate}/>:page==='Dispensing History'?<HistoryPage s={s} query={query}/>:page==='Notifications'?<Notifications s={s}/>:page==='Reports'?<Reports s={s}/>:<Settings s={s} navigate={navigate}/>}
+    {page==='Dashboard'?<Dashboard s={s} navigate={navigate}/>:page==='Patients'?<PatientsPage s={s} query={query} navigate={navigate}/>:page==='Medicines'?<MedicinesPage s={s} query={query}/>:page==='Medicine Schedule'?<Schedule s={s} query={query}/>:page==='Devices'?<Devices s={s} navigate={navigate}/>:page==='Dispensing History'?<HistoryPage s={s} query={query}/>:page==='Notifications'?<Notifications s={s}/>:page==='Reports'?<Reports s={s}/>:<Settings s={s} navigate={navigate}/>}
   </>
 }
 
