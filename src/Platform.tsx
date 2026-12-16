@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Activity, AlertTriangle, ArrowRight, Bell, BellRing, Box, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, Download, Edit, Eye, EyeOff, HeartPulse, History, Lock, Mail, Network, Phone, Pill, Plus, Search, ShieldCheck, Trash2, User, Users, Wifi } from 'lucide-react'
 import HardwareViewer from './HardwareViewer'
 import { DeviceStatus } from './HardwareArchitecture'
+import PatientsPage from './PatientsPage'
 import type { View } from './hardware'
 import { Badge, button, card, Field, input, Modal, primary } from './ui'
 
@@ -226,7 +227,7 @@ export function WorkspacePage({page,s,query,navigate}:{page:string;s:PlatformSta
         <button type="button" className={primary} onClick={()=>navigate('Devices')}><Plus size={15}/>Add Device</button>
       </div>}
     </div>
-    {page==='Dashboard'?<Dashboard s={s} navigate={navigate}/>:page==='Patients'?<RecordPage key={page} kind="patient" s={s} query={query}/>:page==='Medicines'?<RecordPage key={page} kind="medicine" s={s} query={query}/>:page==='Medicine Schedule'?<Schedule s={s} query={query}/>:page==='Devices'?<Devices s={s} navigate={navigate}/>:page==='Dispensing History'?<HistoryPage s={s} query={query}/>:page==='Notifications'?<Notifications s={s}/>:page==='Reports'?<Reports s={s}/>:<Settings s={s} navigate={navigate}/>}
+    {page==='Dashboard'?<Dashboard s={s} navigate={navigate}/>:page==='Patients'?<PatientsPage s={s} query={query} navigate={navigate}/>:page==='Medicines'?<RecordPage key={page} kind="medicine" s={s} query={query}/>:page==='Medicine Schedule'?<Schedule s={s} query={query}/>:page==='Devices'?<Devices s={s} navigate={navigate}/>:page==='Dispensing History'?<HistoryPage s={s} query={query}/>:page==='Notifications'?<Notifications s={s}/>:page==='Reports'?<Reports s={s}/>:<Settings s={s} navigate={navigate}/>}
   </>
 }
 
