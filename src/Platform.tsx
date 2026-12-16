@@ -154,22 +154,36 @@ function HistoryPage({s,query}:{s:PlatformState;query:string}){
 
 function Adherence({items}:{items:Dose[]}){
   const days=Array.from({length:7},(_,i)=>shift(new Date(),i-6))
-  const max=Math.max(1,...days.map(d=>items.filter(i=>i.date===dateKey(d)).length))
-  return <div className="p-5"><div className="mb-4 flex flex-wrap gap-4 text-sm text-muted"><span className="flex items-center gap-2"><i className="size-3 rounded bg-blue-600"/>Collected</span><span className="flex items-center gap-2"><i className="size-3 rounded bg-red-500"/>Missed</span><span className="flex items-center gap-2"><i className="size-3 rounded bg-slate-200"/>Other scheduled</span></div><div className="grid grid-cols-7 items-end gap-2">{days.map(d=>{
-    const rows=items.filter(i=>i.date===dateKey(d)),collected=rows.filter(i=>i.status==='Collected').length,missed=rows.filter(i=>i.status==='Missed').length
-    return <div key={dateKey(d)} role="img" aria-label={`${dateKey(d)}: ${collected} collected, ${missed} missed, ${rows.length} scheduled`} className="grid gap-2 text-center"><div className="mx-auto flex h-36 w-full max-w-11 flex-col justify-end"><div className="rounded-t bg-slate-200" style={{height:`${(rows.length-collected-missed)/max*100}%`}}/><div className="bg-red-500" style={{height:`${missed/max*100}%`}}/><div className="bg-blue-600" style={{height:`${collected/max*100}%`}}/></div><span className="text-xs font-semibold text-muted">{d.toLocaleDateString(undefined,{weekday:'short'})}</span></div>
-  })}</div></div>
+  const tKey=today()
+  const max=Math.max(1,...days.map(d=>{const dk=dateKey(d),r=items.filter(i=>i.date===dk);return dk<tKey?r.filter(i=>i.status==='Collected'||i.status==='Missed').length:r.length}))
+  return <div className="p-5">
+    <div className="mb-4 flex flex-wrap gap-4 text-sm text-muted"><span className="flex items-center gap-2"><i className="size-3 rounded bg-blue-600"/>Collected</span><span className="flex items-center gap-2"><i className="size-3 rounded bg-red-500"/>Missed</span><span className="flex items-center gap-2"><i className="size-3 rounded bg-slate-200"/>Scheduled (today)</span></div>
+    <div className="flex gap-3">
+      <div className="flex h-36 flex-col justify-between pb-6 text-[11px] font-semibold text-muted" aria-hidden="true"><span>{max}</span><span>{Math.ceil(max/2)}</span><span>0</span></div>
+      <div className="grid flex-1 grid-cols-7 items-end gap-2">{days.map(d=>{
+        const dk=dateKey(d),rows=items.filter(i=>i.date===dk),collected=rows.filter(i=>i.status==='Collected').length,missed=rows.filter(i=>i.status==='Missed').length
+        const other=dk<tKey?0:Math.max(0,rows.length-collected-missed)
+        const total=collected+missed+other
+        return <div key={dk} role="img" title={`${dk}: ${collected} collected, ${missed} missed${other?`, ${other} scheduled`:''}`} aria-label={`${dk}: ${collected} collected, ${missed} missed`} className="grid gap-1.5 text-center">
+          <span className="text-[11px] font-bold text-ink">{total}</span>
+          <div className="mx-auto flex h-32 w-full max-w-11 flex-col justify-end rounded-t bg-slate-50/70"><div className="rounded-t bg-slate-200 transition-all" style={{height:`${other/max*100}%`}}/><div className="bg-red-500 transition-all" style={{height:`${missed/max*100}%`}}/><div className="bg-blue-600 transition-all" style={{height:`${collected/max*100}%`}}/></div>
+          <span className="text-xs font-semibold text-muted">{d.toLocaleDateString(undefined,{weekday:'short'})}</span>
+        </div>
+      })}</div>
+    </div>
+  </div>
 }
 function Stats({items}:{items:{label:string;value:string|number;icon?:typeof Users}[]}){
   return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{items.map(({label,value,icon:Icon=Activity})=><div className={`${card} flex items-center gap-3 p-4`} key={label}><span className="grid size-11 shrink-0 place-items-center rounded-lg bg-blue-50 text-brand"><Icon size={20}/></span><div><p className="text-sm text-muted">{label}</p><p className="text-2xl font-bold">{value}</p></div></div>)}</div>
 }
 function Dashboard({s,navigate}:{s:PlatformState;navigate:(p:string)=>void}){
-  const daily=s.doses.filter(d=>d.date===today()), alerts=s.notices.filter(n=>n.severity==='Critical'&&!n.read),upcoming=s.doses.filter(d=>d.date>=today()&&['Upcoming','Due'].includes(d.status)).slice(0,5)
+  const tKey=today(), daily=s.doses.filter(d=>d.date===tKey), alerts=s.notices.filter(n=>n.severity==='Critical'&&!n.read)
+  const urgency:Record<string,number>={Due:0,Missed:1,Failed:2,Dispensing:3,Upcoming:4,Dispensed:5,Collected:6}
+  const urgentToday=[...daily].sort((a,b)=>(urgency[a.status]??9)-(urgency[b.status]??9)||a.time.localeCompare(b.time))
   return <div className="grid gap-4">
-    <Stats items={[{label:'Total patients',value:s.patients.length,icon:Users},{label:'Active medicines',value:s.meds.filter(m=>m.start<=today()&&m.end>=today()).length,icon:Pill},{label:"Today's scheduled doses",value:daily.length,icon:CalendarDays},{label:'Completed doses',value:daily.filter(d=>d.status==='Collected').length,icon:CircleCheck},{label:'Missed doses',value:daily.filter(d=>d.status==='Missed').length,icon:AlertTriangle},{label:'Simulated connected devices',value:Number(s.online),icon:Wifi}]}/>
+    <Stats items={[{label:'Total patients (Current)',value:s.patients.length,icon:Users},{label:'Active medicines (Today)',value:s.meds.filter(m=>m.start<=tKey&&m.end>=tKey).length,icon:Pill},{label:"Scheduled doses (Today)",value:daily.length,icon:CalendarDays},{label:'Completed doses (Today)',value:daily.filter(d=>d.status==='Collected').length,icon:CircleCheck},{label:'Missed doses (Today)',value:daily.filter(d=>d.status==='Missed').length,icon:AlertTriangle},{label:'Simulated connected devices (Now)',value:Number(s.online),icon:Wifi}]}/>
+    <Panel title="Today's doses" detail="Sorted by urgency (Due, Missed, Upcoming, Collected)" action={<button type="button" className={button} onClick={()=>navigate('Medicine Schedule')}>Open calendar<ArrowRight size={15}/></button>}><DoseTable s={s} items={urgentToday} empty="No doses scheduled for today."/></Panel>
     <div className="grid gap-4 lg:grid-cols-2"><Panel title="Medication adherence" detail="Last 7 days · Recorded events only"><Adherence items={s.doses}/></Panel><DeviceStatus state={s.deviceState} online={s.online} name={s.deviceName}/></div>
-    <Panel title="Today's medication schedule" action={<button type="button" className={button} onClick={()=>navigate('Medicine Schedule')}>Open calendar<ArrowRight size={15}/></button>}><DoseTable s={s} items={daily}/></Panel>
-    <Panel title="Upcoming medicine reminders"><DoseTable s={s} items={upcoming}/></Panel>
     <Panel title="Recent dispensing activity"><DoseTable s={s} items={s.doses.filter(d=>d.dispensed||d.status==='Failed').slice(-5).reverse()} history/></Panel>
     <Panel title="Missed-dose alerts" action={<button type="button" className={button} onClick={()=>navigate('Notifications')}>Open notifications</button>}>{alerts.length?alerts.map(a=><p className="border-b border-line px-5 py-3 text-sm" key={a.id}>{a.title} · {a.body}</p>):<p className="p-5 text-sm text-muted">No unread critical alerts.</p>}</Panel>
   </div>
@@ -223,8 +237,8 @@ export function WorkspacePage({page,s,query,navigate}:{page:string;s:PlatformSta
       {page==='Dashboard'&&<div className="flex flex-wrap gap-2">
         <button type="button" className={button} onClick={()=>navigate('Patients')}><Users size={15} className="text-brand"/>Add Patient</button>
         <button type="button" className={button} onClick={()=>navigate('Medicines')}><Pill size={15} className="text-brand"/>Add Medicine</button>
-        <button type="button" className={button} onClick={()=>navigate('Medicine Schedule')}><CalendarDays size={15} className="text-brand"/>Schedule Medicine</button>
-        <button type="button" className={primary} onClick={()=>navigate('Devices')}><Plus size={15}/>Add Device</button>
+        <button type="button" className={primary} onClick={()=>navigate('Medicine Schedule')}><CalendarDays size={15}/>Schedule Medicine</button>
+        <button type="button" className={button} onClick={()=>navigate('Devices')}><Plus size={15} className="text-brand"/>Add Device</button>
       </div>}
     </div>
     {page==='Dashboard'?<Dashboard s={s} navigate={navigate}/>:page==='Patients'?<PatientsPage s={s} query={query} navigate={navigate}/>:page==='Medicines'?<RecordPage key={page} kind="medicine" s={s} query={query}/>:page==='Medicine Schedule'?<Schedule s={s} query={query}/>:page==='Devices'?<Devices s={s} navigate={navigate}/>:page==='Dispensing History'?<HistoryPage s={s} query={query}/>:page==='Notifications'?<Notifications s={s}/>:page==='Reports'?<Reports s={s}/>:<Settings s={s} navigate={navigate}/>}

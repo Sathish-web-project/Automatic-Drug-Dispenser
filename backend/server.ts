@@ -207,19 +207,55 @@ app.delete('/api/admin/users/:id', requireAuth, requireAdmin, (req, res) => {
   res.json({ message: 'User deleted.' })
 })
 
+const auditLogs: Array<{ id: string; actor: string; action: string; entity: string; entityId: string; timestamp: string }> = []
+const recordAudit = (actor: string, action: string, entity: string, entityId: string) => {
+  auditLogs.unshift({ id: crypto.randomUUID(), actor, action, entity, entityId, timestamp: new Date().toISOString() })
+}
+
+const deviceHeartbeats = new Map<string, { status: 'Online' | 'Offline'; lastSeen: string }>()
+const executedDoseIds = new Set<string>()
+
+app.get('/api/audit-logs', requireAuth, requireAdmin, (_req, res) => {
+  res.json({ logs: auditLogs.slice(0, 100) })
+})
+
+app.post('/api/devices/:id/heartbeat', (req, res) => {
+  const deviceId = String(req.params.id)
+  const token = req.headers['x-device-token']
+  if (!token) return res.status(401).json({ error: 'Device credential token required' })
+  const now = new Date().toISOString()
+  deviceHeartbeats.set(deviceId, { status: 'Online', lastSeen: now })
+  io.emit('device:status', { deviceId, status: 'Online', lastSeen: now })
+  res.json({ deviceId, status: 'Online', lastSeen: now })
+})
+
+app.get('/api/devices/:id/status', (req, res) => {
+  const deviceId = String(req.params.id)
+  const hb = deviceHeartbeats.get(deviceId)
+  const isOnline = hb ? Date.now() - new Date(hb.lastSeen).getTime() < 90_000 : false
+  res.json({ deviceId, status: isOnline ? 'Online' : 'Offline', lastSeen: hb?.lastSeen ?? null })
+})
+
 app.post('/api/dispensing/requests', (req, res) => {
   const { deviceId, scheduleId, compartment, doseId } = req.body ?? {}
   if (!deviceId || !scheduleId || compartment === undefined) {
     return res.status(400).json({ error: 'deviceId, scheduleId, and compartment are required' })
   }
+  const idKey = String(doseId || `${deviceId}:${scheduleId}`)
+  if (executedDoseIds.has(idKey)) {
+    return res.status(409).json({ error: 'Duplicate dispensing request prevented (idempotent guard).', doseId: idKey })
+  }
   try {
+    executedDoseIds.add(idKey)
+    recordAudit('system', 'DISPENSE_REQUEST', 'dispensing', idKey)
     mqttService.publishDispenseCommand(String(deviceId), {
       scheduleId: Number(scheduleId),
       compartment: Number(compartment),
-      doseId: String(doseId || scheduleId),
+      doseId: idKey,
     })
-    res.json({ status: 'command_published', deviceId, scheduleId, awaitingHardwareConfirmation: true })
+    res.json({ status: 'command_published', deviceId, scheduleId, doseId: idKey, awaitingHardwareConfirmation: true })
   } catch (err) {
+    executedDoseIds.delete(idKey)
     res.status(503).json({ error: err instanceof Error ? err.message : 'MQTT unavailable' })
   }
 })
