@@ -12,7 +12,7 @@ type ManagedUser = {
 }
 
 const INITIAL_USERS: ManagedUser[] = [
-  { id: 'u-1', full_name: 'Dr. Alex Morgan', email: 'alex.morgan@smartdose.health', role: 'Admin', status: 'Active', last_login: 'Today, 09:15 AM IST' },
+  { id: 'u-1', full_name: 'Sathish Kumar', email: 'sathishideal11@gmail.com', role: 'Admin', status: 'Active', last_login: 'Just now' },
   { id: 'u-2', full_name: 'Eleanor Vance', email: 'eleanor.vance@smartdose.health', role: 'User', status: 'Active', last_login: 'Today, 08:40 AM IST' },
   { id: 'u-3', full_name: 'Arthur Pendelton', email: 'arthur.p@smartdose.health', role: 'User', status: 'Inactive', last_login: '12 Dec, 06:20 PM IST' },
 ]

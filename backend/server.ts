@@ -38,7 +38,19 @@ type AppUser = {
   last_login: string | null
 }
 
-const usersStore: AppUser[] = []
+const usersStore: AppUser[] = [
+  {
+    id: 'admin-1',
+    full_name: 'Sathish Kumar',
+    email: 'sathishideal11@gmail.com',
+    password_hash: bcrypt.hashSync(process.env.ADMIN_INITIAL_PASSWORD || 'Sathish@123', 12),
+    role: 'Admin',
+    status: 'Active',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    last_login: null,
+  },
+]
 const failedAttempts = new Map<string, { count: number; lockedUntil: number }>()
 
 const sanitizeUser = (u: AppUser) => ({

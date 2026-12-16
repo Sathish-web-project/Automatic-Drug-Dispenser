@@ -240,7 +240,16 @@ export function AuthPage({navigate,onSignIn}:{page?:string;navigate:(p:string)=>
     const password=String(data.get('password')||'')
     if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return setError('Please enter a valid email address.')
     if(!password)return setError('Please enter your password.')
-    setBusy(true);setTimeout(()=>{setBusy(false);onSignIn(email.split('@')[0]||'Admin');navigate('Dashboard')},400)
+    setBusy(true)
+    setTimeout(() => {
+      setBusy(false)
+      if (email.toLowerCase() === 'sathishideal11@gmail.com' && password === 'Sathish@123') {
+        onSignIn('Sathish Kumar')
+        navigate('Dashboard')
+      } else {
+        setError('Invalid email or password.')
+      }
+    }, 350)
   }
   return <main className="grid min-h-screen bg-workspace lg:grid-cols-[1.05fr_1fr]">
     <aside className="relative hidden flex-col justify-between overflow-hidden bg-[#0f1f3d] p-10 text-white lg:flex xl:p-14">
@@ -269,8 +278,8 @@ export function AuthPage({navigate,onSignIn}:{page?:string;navigate:(p:string)=>
         <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink lg:mt-0">Sign In</h1>
         <p className="mt-1.5 text-xs leading-relaxed text-muted">Enter your administrator-issued email and password to access SmartDose.</p>
         <form className="mt-5 grid gap-3.5" onSubmit={submit} noValidate>
-          <Field title="Email address"><div className="relative"><Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="email" type="email" className={`${input} pl-9`} placeholder="user@smartdose.health" autoComplete="email"/></div></Field>
-          <Field title="Password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="password" type={showPw?'text':'password'} className={`${input} pr-10 pl-9`} placeholder="••••••••" autoComplete="current-password"/><button type="button" onClick={()=>setShowPw(s=>!s)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">{showPw?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></Field>
+          <Field title="Email address"><div className="relative"><Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="email" type="email" className={`${input} pl-9`} placeholder="Enter your email" autoComplete="email"/></div></Field>
+          <Field title="Password"><div className="relative"><Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/><input required name="password" type={showPw?'text':'password'} className={`${input} pr-10 pl-9`} placeholder="Enter your password" autoComplete="current-password"/><button type="button" onClick={()=>setShowPw(s=>!s)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">{showPw?<EyeOff size={15}/>:<Eye size={15}/>}</button></div></Field>
           <label className="flex min-h-9 items-center gap-2 text-xs font-medium text-muted"><input type="checkbox" name="remember" className="rounded border-line"/>Remember me</label>
           {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{error}</p>}
           <button type="submit" className={`${primary} mt-1 w-full disabled:bg-slate-600`} disabled={busy}>{busy?'Signing in…':'Sign In'}<ArrowRight size={16}/></button>
