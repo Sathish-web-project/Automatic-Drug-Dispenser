@@ -54,7 +54,7 @@ export default function PatientsPage({
     )
   }
 
-  const allDoses = s.doses()
+  const allDoses = s.doses
   const caregivers = [...new Set(s.patients.map((p) => p.caregiver).filter(Boolean))]
 
   const filtered = s.patients
