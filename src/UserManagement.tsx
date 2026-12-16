@@ -159,9 +159,9 @@ export default function UserManagement() {
       {modal === 'create' && (
         <Modal title="Create New User" onClose={() => setModal(null)}>
           <form className="grid gap-3.5" onSubmit={handleCreate}>
-            <Field title="Full Name"><input required name="full_name" className={input} placeholder="Jane Doe" /></Field>
-            <Field title="Email Address"><input required type="email" name="email" className={input} placeholder="jane.doe@smartdose.health" /></Field>
-            <Field title="Initial Password"><input required type="password" minLength={8} name="password" className={input} placeholder="Minimum 8 characters" /></Field>
+            <Field title="Full Name"><input required name="full_name" className={input} placeholder="Enter your name" /></Field>
+            <Field title="Email Address"><input required type="email" name="email" className={input} placeholder="Enter your email" /></Field>
+            <Field title="Initial Password"><input required type="password" minLength={8} name="password" className={input} placeholder="Enter your password" /></Field>
             <Field title="Role"><select name="role" className={input}><option value="User">User</option><option value="Admin">Admin</option></select></Field>
             <div className="flex justify-end gap-2 pt-2"><button type="button" className={button} onClick={() => setModal(null)}>Cancel</button><button type="submit" className={primary}>Create User</button></div>
           </form>
