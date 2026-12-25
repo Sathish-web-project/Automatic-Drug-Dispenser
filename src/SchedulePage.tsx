@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import type { PlatformState } from './Platform'
 import { button, card, Field, input, Modal, primary } from './ui'
+import CustomSelect from './components/CustomSelect'
 
 type CalView = 'Day' | 'Week' | 'Month' | 'Agenda'
 type Slot = 'Morning' | 'Afternoon' | 'Evening' | 'Night'
@@ -197,10 +198,10 @@ export default function SchedulePage({
             <button type="button" className={button} aria-label="Next" onClick={() => move(1)}><ChevronRight size={16} /></button>
             <span className="px-1 text-xs font-bold text-ink">{fmtRange(start, end)}</span>
             <input type="date" value={toKey(anchor)} onChange={(e) => e.target.value && setAnchor(new Date(e.target.value))} className={`${input} w-auto py-1 text-xs`} aria-label="Pick date" />
-            <select value={patientFilter} onChange={(e) => setPatientFilter(e.target.value)} className={`${input} w-auto py-1 text-xs`} aria-label="Filter by patient">
+            <CustomSelect value={patientFilter} onChange={(e) => setPatientFilter(e.target.value)} className={`${input} w-auto py-1 text-xs`} aria-label="Filter by patient">
               <option value="All">All patients</option>
               {s.patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </select>
+            </CustomSelect>
           </div>
         </div>
 
@@ -288,7 +289,7 @@ export default function SchedulePage({
       <section className={`${card} overflow-hidden`}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4">
           <h2 className="font-bold text-ink">Schedule Rules</h2>
-          <label className="relative w-60"><Search size={15} className="pointer-events-none absolute top-3.5 left-3 text-muted" /><input value={ruleSearch} onChange={(e) => setRuleSearch(e.target.value)} placeholder="Search rules…" className={`${input} pl-9`} /></label>
+          <label className="relative w-60"><Search size={15} className="pointer-events-none absolute top-3.5 left-3 text-muted" /><input value={ruleSearch} onChange={(e) => setRuleSearch(e.target.value)} placeholder="Enter your schedule rule" className={`${input} pl-9`} /></label>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -370,11 +371,11 @@ export default function SchedulePage({
               </div>
             ) : (
               <form className="mt-4 flex-1 space-y-3 overflow-y-auto" onSubmit={handleReview} noValidate>
-                <Field title="Patient"><select required name="patient" defaultValue={editRule?.patient ?? ''} className={input}><option value="">Select…</option>{s.patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
-                <Field title="Medicine"><select required name="medicine" defaultValue={editRule?.medicine ?? ''} className={input}><option value="">Select…</option>{s.meds.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.strength})</option>)}</select></Field>
-                <Field title="Prescribed Dosage"><input required name="dosage" defaultValue={editRule?.dosage ?? '1 unit'} className={input} /></Field>
-                <Field title="Times (24h, comma-separated)"><input required name="times" defaultValue={editRule?.times ?? '08:00, 20:00'} className={input} /></Field>
-                <Field title="Repeat"><select name="repeat" defaultValue={editRule?.repeat ?? 'Daily'} className={input}><option>Daily</option><option>Weekly</option><option>Once</option></select></Field>
+                <Field title="Patient"><CustomSelect required name="patient" defaultValue={editRule?.patient ?? ''} className={input}><option value="">Select…</option>{s.patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</CustomSelect></Field>
+                <Field title="Medicine"><CustomSelect required name="medicine" defaultValue={editRule?.medicine ?? ''} className={input}><option value="">Select…</option>{s.meds.map((m) => <option key={m.id} value={m.id}>{m.name} ({m.strength})</option>)}</CustomSelect></Field>
+                <Field title="Prescribed Dosage"><input required name="dosage" defaultValue={editRule?.dosage ?? '1 unit'} className={input} placeholder="Enter your prescribed dosage" /></Field>
+                <Field title="Times (24h, comma-separated)"><input required name="times" defaultValue={editRule?.times ?? '08:00, 20:00'} className={input} placeholder="Enter your scheduled time" /></Field>
+                <Field title="Repeat"><CustomSelect name="repeat" defaultValue={editRule?.repeat ?? 'Daily'} className={input}><option>Daily</option><option>Weekly</option><option>Once</option></CustomSelect></Field>
                 <div className="grid grid-cols-2 gap-3">
                   <Field title="Start Date"><input required type="date" name="start" defaultValue={editRule?.start ?? todayKey} className={input} /></Field>
                   <Field title="End Date"><input required type="date" name="end" defaultValue={editRule?.end ?? toKey(addDays(new Date(), 14))} className={input} /></Field>

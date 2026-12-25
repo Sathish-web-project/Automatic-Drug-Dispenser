@@ -1,6 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Canvas, createPortal, useFrame, type ThreeEvent } from '@react-three/fiber'
-import { ContactShadows, Environment, Html, useGLTF } from '@react-three/drei'
+import { ContactShadows, Html, useGLTF } from '@react-three/drei'
+import StudioEnvironment from './components/StudioEnvironment'
 import {
   AlertTriangle,
   Box,
@@ -38,8 +39,8 @@ type ModelProps = {
   names?: Record<string, string>
 }
 
-const ALARM_STORAGE_KEY = 'smartdose_continuous_alarm_state'
-const DEADLINE_STORAGE_KEY = 'smartdose_collection_deadline'
+const ALARM_STORAGE_KEY = 'medimate_continuous_alarm_state'
+const DEADLINE_STORAGE_KEY = 'medimate_collection_deadline'
 
 function ImportedModel({ url, view, selected, hidden, onSelect, reduced, labels, names }: ModelProps & { url: string }) {
   const { scene } = useGLTF(url)
@@ -264,8 +265,8 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
         <button
           type="button"
           className={`${tool} rounded-md`}
-          title={full ? 'Exit fullscreen' : 'Fullscreen'}
-          aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
+          title={full ? 'Exit Full Screen' : 'View Full Screen'}
+          aria-label={full ? 'Exit Full Screen' : 'View Full Screen'}
           onClick={() => { if (full) void document.exitFullscreen().catch(() => {}); else void holder.current?.requestFullscreen().catch(() => {}) }}
         >
           {full ? <Minimize size={17} /> : <Maximize size={17} />}
@@ -355,7 +356,7 @@ export default function HardwareViewer(props: Omit<ModelProps, 'labels' | 'reduc
               <directionalLight position={[-4.5, 9, 7]} intensity={2.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} />
               <directionalLight position={[6, 5, -6]} intensity={1.25} color="#dbeafe" />
               <pointLight position={[-3, 2, 4]} intensity={0.45} color="#fff7ed" />
-              <Environment preset="studio" environmentIntensity={0.75} />
+              <StudioEnvironment intensity={0.78} />
               <Suspense fallback={<Html center><span className="whitespace-nowrap rounded bg-white p-2 text-sm">Loading model…</span></Html>}>
                 {modelUrl ? (
                   <ImportedModel url={modelUrl} {...modelProps} />

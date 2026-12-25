@@ -57,6 +57,8 @@ export default function DispenserModel({
   const modeStartRef = useRef(0)
   const prevModeRef = useRef<AnimationMode>(animationMode)
   const explodeProgress = useRef(0)
+  const lastExplodeSync = useRef(0)
+  const [explodeRender, setExplodeRender] = useState(0)
 
   const [pouchVisible, setPouchVisible] = useState(false)
   const [pouchCapsules, setPouchCapsules] = useState(0)
@@ -107,9 +109,23 @@ export default function DispenserModel({
     }
     const elapsed = now - modeStartRef.current
 
-    // Smooth Exploded progress
+    // Smooth Exploded progress (syncs quantized React value so all JSX ex(...) positions always update cleanly)
     const targetExplode = isExploded ? explodedFactor : 0
-    explodeProgress.current = MathUtils.lerp(explodeProgress.current, targetExplode, reduced ? 1 : 1 - Math.exp(-dt * 6))
+    if (reduced) {
+      explodeProgress.current = targetExplode
+    } else {
+      explodeProgress.current = MathUtils.lerp(explodeProgress.current, targetExplode, 1 - Math.exp(-dt * 8))
+      if (Math.abs(explodeProgress.current - targetExplode) < 0.004) {
+        explodeProgress.current = targetExplode
+      }
+    }
+    if (
+      Math.abs(explodeProgress.current - lastExplodeSync.current) > 0.004 ||
+      (explodeProgress.current === targetExplode && lastExplodeSync.current !== targetExplode)
+    ) {
+      lastExplodeSync.current = explodeProgress.current
+      setExplodeRender(explodeProgress.current)
+    }
 
     // Root rotation (Product Introduction & Hardware Showcase)
     if (rootRef.current) {
@@ -321,7 +337,7 @@ export default function DispenserModel({
   })
 
   const show = (id: string) => !hidden.includes(id)
-  const ep = explodeProgress.current
+  const ep = explodeRender
   const ex = (x: number, y: number, z: number): [number, number, number] => [x * ep, y * ep, z * ep]
   const showLabels = labels && (isExploded || isInternal)
   const partLabel = (id: string, fallback: string, pos: [number, number, number]) =>

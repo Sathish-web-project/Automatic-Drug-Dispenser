@@ -1,16 +1,20 @@
--- Smart Medi Dispenser - Normalized MySQL Database Schema
+-- MediMate – Smart Automatic Medicine Dispensing System - Normalized MySQL Database Schema
 
 CREATE DATABASE IF NOT EXISTS smart_medi_dispenser;
 USE smart_medi_dispenser;
 
 CREATE TABLE IF NOT EXISTS users (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  full_name VARCHAR(120) NOT NULL,
+  name VARCHAR(120) NOT NULL,
   email VARCHAR(160) NOT NULL UNIQUE,
+  phone VARCHAR(32) NOT NULL DEFAULT '',
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('Admin', 'Patient', 'Caregiver') NOT NULL DEFAULT 'Patient',
+  role ENUM('ADMIN', 'CLIENT') NOT NULL DEFAULT 'CLIENT',
+  status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+  is_primary_admin TINYINT(1) NOT NULL DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  last_login TIMESTAMP NULL
 );
 
 CREATE TABLE IF NOT EXISTS devices (

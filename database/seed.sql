@@ -1,7 +1,7 @@
 USE smart_medi_dispenser;
 
 INSERT INTO devices (id, device_name, device_type, connection_status, operating_state, firmware_version, location)
-VALUES ('SD-PROTO-001', 'SmartDose Dispenser #1', 'ESP32-Dispenser', 'Offline', 'Idle', '1.0.0', 'Home Care Room A')
+VALUES ('SD-PROTO-001', 'MediMate Dispenser #1', 'ESP32-Dispenser', 'Offline', 'Idle', '1.0.0', 'Home Care Room A')
 ON DUPLICATE KEY UPDATE device_name = VALUES(device_name);
 
 INSERT INTO medicines (name, description, category, medicine_type, strength, dosage_instructions, quantity_available, low_stock_threshold, expiry_date)

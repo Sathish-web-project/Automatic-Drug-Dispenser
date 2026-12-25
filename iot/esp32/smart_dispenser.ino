@@ -1,5 +1,5 @@
 /*
- * Smart Medi Dispenser - ESP32 Firmware
+ * MediMate – Smart Automatic Medicine Dispensing System (ESP32 Firmware)
  * Connects to Wi-Fi and Mosquitto MQTT Broker.
  * Subscribes to: smartdispenser/{DEVICE_ID}/command
  * Publishes to:  smartdispenser/{DEVICE_ID}/status, telemetry, response, alert

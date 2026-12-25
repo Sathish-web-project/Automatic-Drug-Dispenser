@@ -92,7 +92,8 @@ export default function PouchMonitoring() {
             max={60}
             value={limitMinutes}
             onChange={(e) => setLimitMinutes(Math.max(1, Number(e.target.value)))}
-            className="w-16 rounded-md border border-line px-2 py-1 text-sm font-bold text-ink"
+            placeholder="Enter your pickup limit"
+            className="w-20 rounded-md border border-line px-2 py-1 text-sm font-bold text-ink"
           />
         </label>
       </div>

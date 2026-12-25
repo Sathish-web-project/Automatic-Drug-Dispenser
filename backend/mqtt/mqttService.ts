@@ -56,4 +56,11 @@ export class MqttService {
     const topic = `smartdispenser/${deviceId}/command`
     this.client.publish(topic, JSON.stringify({ action: 'DISPENSE', ...payload, timestamp: new Date().toISOString() }), { qos: 1 })
   }
+
+  publishAlarmCommand(deviceId: string, action: 'ALARM_ON' | 'ALARM_OFF' | 'CANCEL', doseId: string) {
+    if (!this.client?.connected) return false
+    const topic = `smartdispenser/${deviceId}/command`
+    this.client.publish(topic, JSON.stringify({ action, doseId, timestamp: new Date().toISOString() }), { qos: 1 })
+    return true
+  }
 }

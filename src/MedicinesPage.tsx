@@ -17,6 +17,7 @@ import {
 import type { PlatformState } from './Platform'
 import { button, card, Field, input, Modal, primary } from './ui'
 import { formatISTDateTime } from './utils/istTime'
+import CustomSelect from './components/CustomSelect'
 
 type StockTx = { id: string; medId: string; delta: number; reason: string; user: string; at: string }
 type DetailTab = 'Overview' | 'Stock History' | 'Dispensing History'
@@ -204,17 +205,17 @@ export default function MedicinesPage({
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3.5 lg:flex-nowrap">
           <label className="relative min-w-[200px] flex-1">
             <Search size={15} className="pointer-events-none absolute top-3.5 left-3 text-muted" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, patient, or compartment…" className={`${input} pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Enter your medicine name" className={`${input} pl-9`} />
           </label>
-          <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value as 'All' | 'Low' | 'Out')} className={`${input} w-full sm:w-auto`} aria-label="Stock filter">
+          <CustomSelect value={stockFilter} onChange={(e) => setStockFilter(e.target.value as 'All' | 'Low' | 'Out')} className={`${input} w-full sm:w-auto`} aria-label="Stock filter">
             <option value="All">All stock</option><option value="Low">Low stock</option><option value="Out">Out of stock</option>
-          </select>
-          <select value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value as 'All' | 'Soon' | 'Expired')} className={`${input} w-full sm:w-auto`} aria-label="Expiry filter">
+          </CustomSelect>
+          <CustomSelect value={expiryFilter} onChange={(e) => setExpiryFilter(e.target.value as 'All' | 'Soon' | 'Expired')} className={`${input} w-full sm:w-auto`} aria-label="Expiry filter">
             <option value="All">All expiry</option><option value="Soon">Expiring soon</option><option value="Expired">Expired</option>
-          </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'quantity')} className={`${input} w-full sm:w-auto`} aria-label="Sort medicines">
+          </CustomSelect>
+          <CustomSelect value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'quantity')} className={`${input} w-full sm:w-auto`} aria-label="Sort medicines">
             <option value="name">Sort: Name</option><option value="quantity">Sort: Quantity</option>
-          </select>
+          </CustomSelect>
           {hasFilters && <button type="button" onClick={clearFilters} className={`${button} shrink-0 text-xs`}>Clear</button>}
         </div>
 
@@ -335,24 +336,24 @@ export default function MedicinesPage({
               </div>
             ) : (
               <form className="flex-1 space-y-3 overflow-y-auto p-5" onSubmit={handleSaveMedicine} noValidate>
-                <Field title="Medicine Name"><input required name="name" defaultValue={target?.name ?? ''} className={input} placeholder="e.g. Amoxicillin" /></Field>
+                <Field title="Medicine Name"><input required name="name" defaultValue={target?.name ?? ''} className={input} placeholder="Enter your medicine name" /></Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field title="Strength"><input name="strength" defaultValue={target?.strength ?? ''} className={input} placeholder="500mg" /></Field>
-                  <Field title="Dosage"><input required name="dosage" defaultValue={target?.dosage ?? ''} className={input} placeholder="1 capsule" /></Field>
+                  <Field title="Strength"><input name="strength" defaultValue={target?.strength ?? ''} className={input} placeholder="Enter your strength" /></Field>
+                  <Field title="Dosage"><input required name="dosage" defaultValue={target?.dosage ?? ''} className={input} placeholder="Enter your dosage" /></Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field title="Quantity"><input required type="number" min={0} name="quantity" defaultValue={target?.quantity ?? '10'} className={input} /></Field>
-                  <Field title="Minimum Stock"><input required type="number" min={0} name="minStock" defaultValue={target?.minStock ?? '5'} className={input} /></Field>
+                  <Field title="Quantity"><input required type="number" min={0} name="quantity" defaultValue={target?.quantity ?? '10'} className={input} placeholder="Enter your quantity" /></Field>
+                  <Field title="Minimum Stock"><input required type="number" min={0} name="minStock" defaultValue={target?.minStock ?? '5'} className={input} placeholder="Enter your minimum stock" /></Field>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field title="Compartment"><input required name="compartment" defaultValue={target?.compartment ?? ''} className={input} placeholder="A1" /></Field>
+                  <Field title="Compartment"><input required name="compartment" defaultValue={target?.compartment ?? ''} className={input} placeholder="Enter your compartment" /></Field>
                   <Field title="Expiry Date"><input type="date" name="expiry" defaultValue={target?.expiry ?? ''} className={input} /></Field>
                 </div>
                 <Field title="Assigned Patient">
-                  <select name="patient" defaultValue={target?.patient ?? ''} className={input}>
+                  <CustomSelect name="patient" defaultValue={target?.patient ?? ''} className={input}>
                     <option value="">Unassigned</option>
                     {s.patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
+                  </CustomSelect>
                 </Field>
                 {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
                 <div className="flex justify-end gap-2 pt-3">
@@ -370,8 +371,8 @@ export default function MedicinesPage({
         <Modal title={`Update Stock · ${stockModal.name}`} onClose={() => setStockModal(null)}>
           <form className="grid gap-3" onSubmit={handleAdjustStock} noValidate>
             <p className="text-xs text-muted">Current quantity: <strong className="text-ink">{stockModal.quantity}</strong></p>
-            <Field title="Quantity Change (e.g. +10 or -2)"><input required type="number" name="delta" className={input} placeholder="10" /></Field>
-            <Field title="Reason (Required)"><input required name="reason" className={input} placeholder="Refill batch or manual audit adjustment" /></Field>
+            <Field title="Quantity Change (e.g. +10 or -2)"><input required type="number" name="delta" className={input} placeholder="Enter your quantity change" /></Field>
+            <Field title="Reason (Required)"><input required name="reason" className={input} placeholder="Enter your reason" /></Field>
             {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" className={button} onClick={() => setStockModal(null)}>Cancel</button>

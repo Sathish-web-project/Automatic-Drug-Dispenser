@@ -12,6 +12,7 @@
 
 @layer base {
   html {
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -33,4 +34,33 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+@keyframes mmSelectFadeIn {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.mm-select-panel {
+  animation: mmSelectFadeIn 130ms cubic-bezier(0.16, 1, 0.3, 1);
+  transform-origin: top center;
+}
+
+.mm-select-panel::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mm-select-panel::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+.mm-select-panel::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }

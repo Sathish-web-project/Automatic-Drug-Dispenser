@@ -39,26 +39,33 @@ export default function CameraController({
 
   useEffect(() => {
     const t = new Vector3(0, 1.9, 0)
-    desired.current = { p: new Vector3(...VIEW_POS[view]), t }
+    const pos = VIEW_POS[view] ?? VIEW_POS.Assembled
+    desired.current = { p: new Vector3(...pos), t }
     if ('zoom' in camera) {
-      camera.zoom = Math.min(
-        size.width / (view === 'Exploded' ? 7.2 : 5.4),
-        size.height / (view === 'Exploded' ? 5.4 : 4.5)
-      )
+      const divisorW = view === 'Exploded' ? 7.6 : 5.6
+      const divisorH = view === 'Exploded' ? 6.2 : 4.85
+      camera.zoom = MathUtils.clamp(Math.min(size.width / divisorW, size.height / divisorH), 42, 220)
       camera.updateProjectionMatrix()
     }
   }, [view, camera, size.width, size.height])
 
   useEffect(() => {
     if (action.type === 'reset') {
-      desired.current = { p: new Vector3(...VIEW_POS[view]), t: new Vector3(0, 1.9, 0) }
+      const pos = VIEW_POS[view] ?? VIEW_POS.Assembled
+      desired.current = { p: new Vector3(...pos), t: new Vector3(0, 1.9, 0) }
+      if ('zoom' in camera) {
+        const divisorW = view === 'Exploded' ? 7.6 : 5.6
+        const divisorH = view === 'Exploded' ? 6.2 : 4.85
+        camera.zoom = MathUtils.clamp(Math.min(size.width / divisorW, size.height / divisorH), 42, 220)
+        camera.updateProjectionMatrix()
+      }
     } else if (action.type === 'in' || action.type === 'out') {
       if ('zoom' in camera) {
         camera.zoom = MathUtils.clamp(Number(camera.zoom) * (action.type === 'in' ? 1.19 : 1 / 1.19), 25, 350)
         camera.updateProjectionMatrix()
       }
     }
-  }, [action, camera, view])
+  }, [action, camera, view, size.width, size.height])
 
   useFrame((state, dt) => {
     if (!ref.current) return

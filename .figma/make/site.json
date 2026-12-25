@@ -1,5 +1,6 @@
 {
-  "description": "Manage patient medications, schedules, dispenser devices, dose alerts, and hardware installation in one platform for caregivers and healthcare teams.",
+  "title": "MediMate – Smart Automatic Medicine Dispensing System",
+  "description": "MediMate is a smart automatic medicine dispensing system with automated scheduling, real-time monitoring, role-based access control, and caregiver alerts.",
   "robots": {
     "index": false
   },

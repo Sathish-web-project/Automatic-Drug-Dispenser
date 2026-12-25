@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { PlatformState } from './Platform'
 import { button, card, Field, input, Modal, primary } from './ui'
+import CustomSelect from './components/CustomSelect'
 
 export default function PatientsPage({
   s,
@@ -46,11 +47,11 @@ export default function PatientsPage({
   const [formError, setFormError] = useState('')
   const [notice, setNotice] = useState('')
 
-  if (s.role === 'Demo viewer') {
+  if (s.role !== 'ADMIN' && s.role !== 'CLIENT') {
     return (
       <section className={`${card} p-6`}>
         <h2 className="font-bold">Patient records restricted</h2>
-        <p className="mt-1 text-sm text-muted">The demo viewer cannot open patient profiles. Sign in as an Administrator to manage patients.</p>
+        <p className="mt-1 text-sm text-muted">Sign in with an authorized MediMate account to view patient records.</p>
       </section>
     )
   }
@@ -98,7 +99,7 @@ export default function PatientsPage({
       .join('\n')
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = 'smartdose-patients.csv'
+    a.download = 'medimate-patients.csv'
     a.click()
   }
 
@@ -191,18 +192,18 @@ export default function PatientsPage({
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3.5 lg:flex-nowrap">
           <label className="relative min-w-[200px] flex-1">
             <Search size={15} className="pointer-events-none absolute top-3.5 left-3 text-muted" />
-            <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="Search name, ID, email, or phone…" className={`${input} pl-9`} />
+            <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1) }} placeholder="Enter your patient name" className={`${input} pl-9`} />
           </label>
-          <select value={caregiverFilter} onChange={(e) => { setCaregiverFilter(e.target.value); setPage(1) }} className={`${input} w-full sm:w-auto`} aria-label="Filter by caregiver">
+          <CustomSelect value={caregiverFilter} onChange={(e) => { setCaregiverFilter(e.target.value); setPage(1) }} className={`${input} w-full sm:w-auto`} aria-label="Filter by caregiver">
             <option value="All">All caregivers</option>
             {caregivers.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className={`${input} w-full sm:w-auto`} aria-label="Filter by status">
+          </CustomSelect>
+          <CustomSelect value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }} className={`${input} w-full sm:w-auto`} aria-label="Filter by status">
             <option value="All">All statuses</option><option value="Active">Active</option><option value="Inactive">Inactive</option>
-          </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'age')} className={`${input} w-full sm:w-auto`} aria-label="Sort patients">
+          </CustomSelect>
+          <CustomSelect value={sortBy} onChange={(e) => setSortBy(e.target.value as 'name' | 'age')} className={`${input} w-full sm:w-auto`} aria-label="Sort patients">
             <option value="name">Sort: Name</option><option value="age">Sort: Age</option>
-          </select>
+          </CustomSelect>
           {hasActiveFilters && (
             <button type="button" onClick={clearFilters} className={`${button} shrink-0 text-xs`}>Clear filters</button>
           )}
@@ -394,13 +395,13 @@ export default function PatientsPage({
       {(modal === 'add' || modal === 'edit') && (
         <Modal title={targetRow ? `Edit ${targetRow.name}` : 'Add Patient'} onClose={() => { setModal(null); setTargetRow(null) }}>
           <form className="grid gap-3 sm:grid-cols-2" onSubmit={handleSavePatient} noValidate>
-            <Field title="Full Name"><input required name="name" defaultValue={targetRow?.name ?? ''} className={input} placeholder="Enter patient name" /></Field>
-            <Field title="Age"><input required type="number" min={0} name="age" defaultValue={targetRow?.age ?? ''} className={input} placeholder="Age" /></Field>
-            <Field title="Phone Number"><input name="phone" defaultValue={targetRow?.phone ?? ''} className={input} placeholder="Phone number" /></Field>
-            <Field title="Email Address"><input type="email" name="email" defaultValue={targetRow?.email ?? ''} className={input} placeholder="Email (optional)" /></Field>
-            <Field title="Caregiver Name"><input required name="caregiver" defaultValue={targetRow?.caregiver ?? ''} className={input} placeholder="Assigned caregiver" /></Field>
-            <Field title="Account Status"><select name="status" defaultValue={targetRow?.status ?? 'Active'} className={input}><option value="Active">Active</option><option value="Inactive">Inactive</option></select></Field>
-            <div className="sm:col-span-2"><Field title="Emergency Contact"><input name="emergencyContact" defaultValue={targetRow?.emergencyContact ?? ''} className={input} placeholder="Emergency contact name & phone" /></Field></div>
+            <Field title="Full Name"><input required name="name" defaultValue={targetRow?.name ?? ''} className={input} placeholder="Enter your full name" /></Field>
+            <Field title="Age"><input required type="number" min={0} name="age" defaultValue={targetRow?.age ?? ''} className={input} placeholder="Enter your age" /></Field>
+            <Field title="Phone Number"><input name="phone" defaultValue={targetRow?.phone ?? ''} className={input} placeholder="Enter your phone number" /></Field>
+            <Field title="Email Address"><input type="email" name="email" defaultValue={targetRow?.email ?? ''} className={input} placeholder="Enter your email address" /></Field>
+            <Field title="Caregiver Name"><input required name="caregiver" defaultValue={targetRow?.caregiver ?? ''} className={input} placeholder="Enter your caregiver name" /></Field>
+            <Field title="Account Status"><CustomSelect name="status" defaultValue={targetRow?.status ?? 'Active'} className={input}><option value="Active">Active</option><option value="Inactive">Inactive</option></CustomSelect></Field>
+            <div className="sm:col-span-2"><Field title="Emergency Contact"><input name="emergencyContact" defaultValue={targetRow?.emergencyContact ?? ''} className={input} placeholder="Enter your emergency contact" /></Field></div>
             {formError && <p role="alert" className="text-xs font-semibold text-red-700 sm:col-span-2">{formError}</p>}
             <div className="flex justify-end gap-2 pt-2 sm:col-span-2">
               <button type="button" className={button} onClick={() => { setModal(null); setTargetRow(null) }}>Cancel</button>
