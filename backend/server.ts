@@ -70,10 +70,13 @@ initDatabase()
 const app = express()
 const server = http.createServer(app)
 
-const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:8443,http://localhost:5174,http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean)
+const isVercel = Boolean(process.env.VERCEL)
+const defaultOrigins = [
+  ...(process.env.FRONTEND_URL || 'http://localhost:8443,http://localhost:5174,http://localhost:5173').split(','),
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+  process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '',
+]
+const allowedOrigins = Array.from(new Set(defaultOrigins.map((o) => o.trim()).filter(Boolean)))
 
 const corsOriginCheck = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
   if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
@@ -94,8 +97,10 @@ app.use(express.json({ limit: '15mb' })) // Allows base64 PDF/image medical repo
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 1000, standardHeaders: true, legacyHeaders: false }))
 
 const mqttService = new MqttService(io)
-mqttService.connect()
-startWorkflowEngine(io, mqttService)
+if (!isVercel) {
+  mqttService.connect()
+  startWorkflowEngine(io, mqttService)
+}
 
 const failedAttempts = new Map<string, { count: number; lockedUntil: number }>()
 type AuthedRequest = express.Request & { user?: PublicUser }
@@ -2250,7 +2255,11 @@ io.on('connection', (socket) => {
   console.log(`[Socket.IO] Client connected: ${socket.id}`)
 })
 
-server.listen(PORT, () => {
-  console.log(`[MediMate API] Centralized RBAC Server listening on http://localhost:${PORT}`)
-  console.log(`[MediMate DB] Persistent SQLite store: ${getDbFilePath()}`)
-})
+if (!isVercel) {
+  server.listen(PORT, () => {
+    console.log(`[MediMate API] Centralized RBAC Server listening on http://localhost:${PORT}`)
+    console.log(`[MediMate DB] Persistent SQLite store: ${getDbFilePath()}`)
+  })
+}
+
+export default app

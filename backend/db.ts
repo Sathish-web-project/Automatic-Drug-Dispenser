@@ -254,8 +254,11 @@ export type AuditLogRow = {
   timestamp: string
 }
 
-const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || './data/medimate.db')
-export const UPLOADS_DIR = path.resolve(process.cwd(), process.env.UPLOADS_DIR || './uploads')
+const isVercel = Boolean(process.env.VERCEL)
+const defaultDbPath = isVercel ? '/tmp/medimate.db' : './data/medimate.db'
+const defaultUploadsDir = isVercel ? '/tmp/medimate-uploads' : './uploads'
+const DB_PATH = path.resolve(process.cwd(), process.env.DB_PATH || defaultDbPath)
+export const UPLOADS_DIR = path.resolve(process.cwd(), process.env.UPLOADS_DIR || defaultUploadsDir)
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true })
 fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 
