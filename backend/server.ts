@@ -86,7 +86,9 @@ const allowedOrigins = Array.from(new Set(defaultOrigins.map((o) => o.trim()).fi
 
 const corsOriginCheck = (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
   if (!origin || allowedOrigins.includes(origin)) return callback(null, true)
-  return callback(new Error('Origin not allowed by CORS policy'))
+  const err = new Error('Origin not allowed by CORS policy') as Error & { status?: number }
+  err.status = 403
+  return callback(err)
 }
 
 const io = new SocketIOServer(server, {
@@ -2217,7 +2219,7 @@ app.get('/api/prescription-audit-logs', requireAuth, requireAdmin, (req, res) =>
   res.json({ logs: listPrescriptionAuditLogs(patientId, 150) })
 })
 
-// Legacy alarm endpoints preserved
+// Legacy alarm endpoints preserved (protected by authentication)
 let activeAlarm = {
   dispensingId: 'PCH-1041',
   deviceId: 'SD-PROTO-001',
@@ -2229,9 +2231,9 @@ let activeAlarm = {
   stoppedAt: null as string | null,
 }
 const alarmHistory: Array<typeof activeAlarm> = []
-app.get('/api/alarm/status', (_req, res) => res.json(activeAlarm))
-app.get('/api/alarm/history', (_req, res) => res.json(alarmHistory))
-app.post('/api/alarm/activate', (req, res) => {
+app.get('/api/alarm/status', requireAuth, (_req, res) => res.json(activeAlarm))
+app.get('/api/alarm/history', requireAuth, (_req, res) => res.json(alarmHistory))
+app.post('/api/alarm/activate', requireAuth, requireAdmin, (req, res) => {
   activeAlarm = {
     dispensingId: String(req.body?.dispensingId || 'PCH-1041'),
     deviceId: String(req.body?.deviceId || 'SD-PROTO-001'),
@@ -2245,16 +2247,28 @@ app.post('/api/alarm/activate', (req, res) => {
   io.emit('alarm:updated', activeAlarm)
   res.json(activeAlarm)
 })
-app.post('/api/alarm/acknowledge', (_req, res) => {
+app.post('/api/alarm/acknowledge', requireAuth, (_req, res) => {
   activeAlarm = { ...activeAlarm, acknowledgedAt: new Date().toISOString() }
   io.emit('alarm:updated', activeAlarm)
   res.json({ ...activeAlarm, note: 'Acknowledged; alarm continues until pouch removal sensor confirms.' })
 })
-app.post('/api/alarm/pouch-removed', (_req, res) => {
+app.post('/api/alarm/pouch-removed', requireAuth, (_req, res) => {
   activeAlarm = { ...activeAlarm, alarmStatus: 'POUCH_REMOVED', mp3Status: 'STOPPED', pouchDetected: false, stoppedAt: new Date().toISOString() }
   alarmHistory.unshift(activeAlarm)
   io.emit('alarm:updated', activeAlarm)
   res.json(activeAlarm)
+})
+
+// Clean JSON 404 for unknown API routes
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint not found.' })
+})
+
+// Global JSON error handler (prevents HTML 500s on CORS rejections and hides stack traces)
+app.use((err: Error & { status?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  const status = err.status && err.status >= 400 && err.status < 600 ? err.status : 500
+  const message = status === 500 ? 'Internal server error.' : err.message
+  res.status(status).json({ error: message })
 })
 
 io.on('connection', (socket) => {
