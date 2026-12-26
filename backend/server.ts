@@ -77,6 +77,10 @@ const rateLimit = ((rateLimitImport as unknown as { default?: (...args: unknown[
   rateLimitImport) as (...args: unknown[]) => express.RequestHandler
 
 const isVercel = Boolean(process.env.VERCEL)
+if (isVercel) {
+  // Behind Vercel's edge proxy so express-rate-limit sees real client IPs via X-Forwarded-For
+  app.set('trust proxy', 1)
+}
 const defaultOrigins = [
   ...(process.env.FRONTEND_URL || 'http://localhost:8443,http://localhost:5174,http://localhost:5173').split(','),
   process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
@@ -95,6 +99,9 @@ const io = new SocketIOServer(server, {
   cors: { origin: corsOriginCheck, credentials: true },
 })
 
+if (isVercel && !process.env.JWT_SECRET) {
+  console.warn('[MediMate API] JWT_SECRET is not set on Vercel. Sessions will be invalidated across cold starts. Configure JWT_SECRET in Vercel Environment Variables.')
+}
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(48).toString('hex')
 const PORT = Number(process.env.PORT || 4000)
 const COOKIE_NAME = 'mm_token'

@@ -698,7 +698,7 @@ export function initDatabase() {
 function runControlledAdminSeedAndCleanup() {
   const adminEmail = (process.env.ADMIN_EMAIL || '').trim().toLowerCase()
   const adminName = (process.env.ADMIN_NAME || 'Administrator').trim()
-  const adminInitialPassword = process.env.ADMIN_INITIAL_PASSWORD || ''
+  const adminInitialPassword = (process.env.ADMIN_INITIAL_PASSWORD || '').trim()
 
   const legacyDummyEmails = [
     'demo@smartdose.local',
@@ -747,7 +747,9 @@ function runControlledAdminSeedAndCleanup() {
   }
 
   if (!adminEmail || !adminInitialPassword) {
-    console.warn('[MediMate DB] No primary ADMIN exists yet. Configure ADMIN_EMAIL and ADMIN_INITIAL_PASSWORD in backend/.env.')
+    console.warn(
+      `[MediMate DB] No primary ADMIN exists yet. Env status: ADMIN_EMAIL=${Boolean(adminEmail)}, ADMIN_INITIAL_PASSWORD=${Boolean(adminInitialPassword)}. Configure both in backend/.env or Vercel Environment Variables.`,
+    )
     return
   }
 

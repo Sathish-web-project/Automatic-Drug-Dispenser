@@ -5,9 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:backend": "npm --prefix backend run dev",
     "build": "vite build",
+    "build:frontend": "vite build",
+    "build:backend": "npm --prefix backend run build",
     "preview": "vite preview",
-    "format": "oxfmt"
+    "start": "npm --prefix backend run start",
+    "start:backend": "npm --prefix backend run start",
+    "format": "oxfmt",
+    "install:all": "npm install && npm --prefix backend install"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
