@@ -5,8 +5,8 @@ import path from 'node:path'
 import express from 'express'
 import http from 'node:http'
 import cors from 'cors'
-import helmet from 'helmet'
-import rateLimit from 'express-rate-limit'
+import helmetImport from 'helmet'
+import rateLimitImport from 'express-rate-limit'
 import { Server as SocketIOServer } from 'socket.io'
 import jwt from 'jsonwebtoken'
 import bcrypt from 'bcrypt'
@@ -69,6 +69,12 @@ initDatabase()
 
 const app = express()
 const server = http.createServer(app)
+
+// Normalize default exports for both ESM NodeNext and Vercel's CJS TypeScript wrapper
+const helmet = ((helmetImport as unknown as { default?: (...args: unknown[]) => express.RequestHandler }).default ??
+  helmetImport) as (...args: unknown[]) => express.RequestHandler
+const rateLimit = ((rateLimitImport as unknown as { default?: (...args: unknown[]) => express.RequestHandler }).default ??
+  rateLimitImport) as (...args: unknown[]) => express.RequestHandler
 
 const isVercel = Boolean(process.env.VERCEL)
 const defaultOrigins = [
