@@ -9,7 +9,7 @@ import helmetImport from 'helmet'
 import rateLimitImport from 'express-rate-limit'
 import { Server as SocketIOServer } from 'socket.io'
 import jwt from 'jsonwebtoken'
-import bcrypt from 'bcrypt'
+import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import {
   createClientAccount,
