@@ -462,15 +462,35 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
   const [error,setError]=useState('')
   const [success,setSuccess]=useState('')
   const [showPw,setShowPw]=useState(false)
+  const [email,setEmail]=useState('')
+  const [password,setPassword]=useState('')
+  const [forgotEmail,setForgotEmail]=useState('')
+  const [forgotNote,setForgotNote]=useState('')
+  const [fieldsUnlocked,setFieldsUnlocked]=useState(false)
+
+  const switchPortal=(next:'ADMIN'|'CLIENT')=>{
+    setPortal(next)
+    setMode('login')
+    setEmail('')
+    setPassword('')
+    setForgotEmail('')
+    setForgotNote('')
+    setShowPw(false)
+    setFieldsUnlocked(false)
+    setError('')
+    setSuccess('')
+  }
+
+  const unlockFields=()=>{
+    if(!fieldsUnlocked) setFieldsUnlocked(true)
+  }
 
   const submitLogin=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault()
     setError('')
     setSuccess('')
-    const data=new FormData(e.currentTarget)
-    const email=String(data.get('email')||'').trim().toLowerCase()
-    const password=String(data.get('password')||'')
-    if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    const normalizedEmail=email.trim().toLowerCase()
+    if(!normalizedEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){
       return setError('Please enter a valid email address.')
     }
     if(!password){
@@ -478,7 +498,7 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
     }
     setBusy(true)
     try{
-      const {user}=await api.login(email,password)
+      const {user}=await api.login(normalizedEmail,password)
       setSuccess(`Welcome to MediMate, ${user.name}. Redirecting…`)
       onSignIn(user)
     }catch(err){
@@ -492,17 +512,17 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
     e.preventDefault()
     setError('')
     setSuccess('')
-    const data=new FormData(e.currentTarget)
-    const email=String(data.get('email')||'').trim().toLowerCase()
-    const note=String(data.get('note')||'').trim()
-    if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+    const normalizedEmail=forgotEmail.trim().toLowerCase()
+    const note=forgotNote.trim()
+    if(!normalizedEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)){
       return setError('Please enter a valid email address.')
     }
     setBusy(true)
     try{
-      const res=await api.forgotPassword(email,note)
+      const res=await api.forgotPassword(normalizedEmail,note)
       setSuccess(res.message)
-      e.currentTarget.reset()
+      setForgotEmail('')
+      setForgotNote('')
     }catch(err){
       setError(err instanceof Error?err.message:'Could not submit password reset request.')
     }finally{
@@ -538,8 +558,8 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
         <div className="flex items-center justify-between gap-2 lg:hidden"><Logo onClick={()=>navigate('Home')}/></div>
 
         <div className="mt-4 mb-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 lg:mt-0">
-          <button type="button" onClick={()=>{setPortal('CLIENT');setMode('login');setError('');setSuccess('')}} className={`min-h-9 rounded-md text-xs font-bold transition-colors ${portal==='CLIENT'?'bg-white text-brand shadow-xs':'text-muted hover:text-ink'}`}>Client Login</button>
-          <button type="button" onClick={()=>{setPortal('ADMIN');setMode('login');setError('');setSuccess('')}} className={`min-h-9 rounded-md text-xs font-bold transition-colors ${portal==='ADMIN'?'bg-white text-brand shadow-xs':'text-muted hover:text-ink'}`}>Admin Login</button>
+          <button type="button" onClick={()=>switchPortal('CLIENT')} className={`min-h-9 rounded-md text-xs font-bold transition-colors ${portal==='CLIENT'?'bg-white text-brand shadow-xs':'text-muted hover:text-ink'}`}>Client Login</button>
+          <button type="button" onClick={()=>switchPortal('ADMIN')} className={`min-h-9 rounded-md text-xs font-bold transition-colors ${portal==='ADMIN'?'bg-white text-brand shadow-xs':'text-muted hover:text-ink'}`}>Admin Login</button>
         </div>
 
         {mode==='login'?(
@@ -552,24 +572,53 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
                 ?'Sign in with the authorized MediMate administrator account.'
                 :'Enter the email and password provided by your MediMate administrator.'}
             </p>
-            <form className="mt-5 grid gap-3.5" onSubmit={e=>void submitLogin(e)} noValidate>
+            <form key={portal} className="mt-5 grid gap-3.5" onSubmit={e=>void submitLogin(e)} autoComplete="off" noValidate>
               <Field title="Email address">
                 <div className="relative">
                   <Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/>
-                  <input required name="email" type="email" className={`${input} pl-9`} placeholder="Enter your email address" autoComplete="email"/>
+                  <input
+                    required
+                    name={`mm-${portal.toLowerCase()}-email`}
+                    type="email"
+                    value={email}
+                    onChange={e=>setEmail(e.target.value)}
+                    onFocus={unlockFields}
+                    onMouseDown={unlockFields}
+                    onTouchStart={unlockFields}
+                    readOnly={!fieldsUnlocked}
+                    className={`${input} pl-9`}
+                    placeholder="Enter your email address"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  />
                 </div>
               </Field>
               <Field title="Password">
                 <div className="relative">
                   <Lock size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/>
-                  <input required name="password" type={showPw?'text':'password'} className={`${input} pr-10 pl-9`} placeholder="Enter your password" autoComplete="current-password"/>
+                  <input
+                    required
+                    name={`mm-${portal.toLowerCase()}-password`}
+                    type={showPw?'text':'password'}
+                    value={password}
+                    onChange={e=>setPassword(e.target.value)}
+                    onFocus={unlockFields}
+                    onMouseDown={unlockFields}
+                    onTouchStart={unlockFields}
+                    readOnly={!fieldsUnlocked}
+                    className={`${input} pr-10 pl-9`}
+                    placeholder="Enter your password"
+                    autoComplete="new-password"
+                  />
                   <button type="button" onClick={()=>setShowPw(v=>!v)} aria-label={showPw?'Hide password':'Show password'} className="absolute top-2.5 right-2 grid size-6 place-items-center rounded text-muted hover:text-ink">
                     {showPw?<EyeOff size={15}/>:<Eye size={15}/>}
                   </button>
                 </div>
               </Field>
               <div className="flex items-center justify-end">
-                <button type="button" onClick={()=>{setMode('forgot');setError('');setSuccess('')}} className="text-xs font-semibold text-brand hover:underline">
+                <button type="button" onClick={()=>{setMode('forgot');setEmail('');setPassword('');setFieldsUnlocked(false);setError('');setSuccess('')}} className="text-xs font-semibold text-brand hover:underline">
                   Forgot password?
                 </button>
               </div>
@@ -588,15 +637,40 @@ export function AuthPage({navigate,onSignIn,initialPortal='CLIENT'}:{page?:strin
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
               Passwords in MediMate are managed by the authorized administrator. Submit your email to log a reset request.
             </p>
-            <form className="mt-5 grid gap-3.5" onSubmit={e=>void submitForgot(e)} noValidate>
+            <form className="mt-5 grid gap-3.5" onSubmit={e=>void submitForgot(e)} autoComplete="off" noValidate>
               <Field title="Account Email Address">
                 <div className="relative">
                   <Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted"/>
-                  <input required name="email" type="email" className={`${input} pl-9`} placeholder="Enter your account email address" autoComplete="email"/>
+                  <input
+                    required
+                    name="mm-reset-email"
+                    type="email"
+                    value={forgotEmail}
+                    onChange={e=>setForgotEmail(e.target.value)}
+                    onFocus={unlockFields}
+                    onMouseDown={unlockFields}
+                    onTouchStart={unlockFields}
+                    readOnly={!fieldsUnlocked}
+                    className={`${input} pl-9`}
+                    placeholder="Enter your account email address"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                  />
                 </div>
               </Field>
               <Field title="Optional Note">
-                <input name="note" type="text" maxLength={200} className={input} placeholder="Enter your note"/>
+                <input
+                  name="mm-reset-note"
+                  type="text"
+                  maxLength={200}
+                  value={forgotNote}
+                  onChange={e=>setForgotNote(e.target.value)}
+                  className={input}
+                  placeholder="Enter your note"
+                  autoComplete="off"
+                />
               </Field>
               {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{error}</p>}
               {success&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">{success}</p>}
