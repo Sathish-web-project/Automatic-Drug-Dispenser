@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev-all.mjs",
+    "dev:frontend": "vite",
     "dev:backend": "npm --prefix backend run dev",
     "build": "vite build",
     "build:frontend": "vite build",
@@ -13,7 +14,8 @@
     "start": "npm --prefix backend run start",
     "start:backend": "npm --prefix backend run start",
     "format": "oxfmt",
-    "install:all": "npm install && npm --prefix backend install"
+    "install:all": "npm install && npm --prefix backend install",
+    "auto-sync": "node scripts/auto-sync.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
