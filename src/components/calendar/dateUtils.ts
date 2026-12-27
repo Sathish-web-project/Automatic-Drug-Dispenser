@@ -62,6 +62,33 @@ export function formatIndianDate(key: string | null | undefined): string {
   return `${pad2(parsed.day)} ${shortMonth} ${parsed.year}`
 }
 
+/**
+ * Formats an internal YYYY-MM-DD date key as mandatory DD/MM/YY display format.
+ * Examples: 2027-01-05 -> "05/01/27", 2026-12-27 -> "27/12/26".
+ * Timezone-safe: parses string digits directly without UTC shifting.
+ */
+export function formatDDMMYY(key: string | null | undefined): string {
+  if (!key) return ''
+  const parsed = parseDateKey(key)
+  if (!parsed) return ''
+  return `${pad2(parsed.day)}/${pad2(parsed.month + 1)}/${pad2(parsed.year % 100)}`
+}
+
+/**
+ * Parses a DD/MM/YY (or DD/MM/YYYY) string into an internal YYYY-MM-DD key.
+ * Returns null if format or calendar date (including leap years) is invalid.
+ */
+export function parseDDMMYY(text: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(text.trim())
+  if (!m) return null
+  const day = Number(m[1])
+  const month = Number(m[2]) - 1
+  const rawYear = Number(m[3])
+  const year = m[3].length === 2 ? (rawYear >= 70 ? 1900 + rawYear : 2000 + rawYear) : rawYear
+  if (month < 0 || month > 11 || day < 1 || day > getDaysInMonth(year, month)) return null
+  return toDateKey(year, month, day)
+}
+
 export function shiftMonth(year: number, month: number, delta: number): { year: number; month: number } {
   const total = year * 12 + month + delta
   const nextYear = Math.floor(total / 12)

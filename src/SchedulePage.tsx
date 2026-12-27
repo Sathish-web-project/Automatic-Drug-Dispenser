@@ -16,6 +16,7 @@ import {
 import type { PlatformState } from './Platform'
 import { button, card, Field, input, Modal, primary } from './ui'
 import CustomSelect from './components/CustomSelect'
+import CustomDatePicker from './components/common/CustomDatePicker'
 
 type CalView = 'Day' | 'Week' | 'Month' | 'Agenda'
 type Slot = 'Morning' | 'Afternoon' | 'Evening' | 'Night'
@@ -197,7 +198,7 @@ export default function SchedulePage({
             <button type="button" className={button} onClick={() => setAnchor(new Date())}>Today</button>
             <button type="button" className={button} aria-label="Next" onClick={() => move(1)}><ChevronRight size={16} /></button>
             <span className="px-1 text-xs font-bold text-ink">{fmtRange(start, end)}</span>
-            <input type="date" value={toKey(anchor)} onChange={(e) => e.target.value && setAnchor(new Date(e.target.value))} className={`${input} w-auto py-1 text-xs`} aria-label="Pick date" />
+            <CustomDatePicker value={toKey(anchor)} onChange={(val) => val && setAnchor(new Date(`${val}T12:00:00`))} placeholder="DD/MM/YY" ariaLabel="Pick date" className="min-w-[140px]" />
             <CustomSelect value={patientFilter} onChange={(e) => setPatientFilter(e.target.value)} className={`${input} w-auto py-1 text-xs`} aria-label="Filter by patient">
               <option value="All">All patients</option>
               {s.patients.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -377,8 +378,8 @@ export default function SchedulePage({
                 <Field title="Times (24h, comma-separated)"><input required name="times" defaultValue={editRule?.times ?? '08:00, 20:00'} className={input} placeholder="Enter your scheduled time" /></Field>
                 <Field title="Repeat"><CustomSelect name="repeat" defaultValue={editRule?.repeat ?? 'Daily'} className={input}><option>Daily</option><option>Weekly</option><option>Once</option></CustomSelect></Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field title="Start Date"><input required type="date" name="start" defaultValue={editRule?.start ?? todayKey} className={input} /></Field>
-                  <Field title="End Date"><input required type="date" name="end" defaultValue={editRule?.end ?? toKey(addDays(new Date(), 14))} className={input} /></Field>
+                  <Field title="Start Date"><CustomDatePicker required name="start" defaultValue={editRule?.start ?? todayKey} placeholder="DD/MM/YY" ariaLabel="Select start date" /></Field>
+                  <Field title="End Date"><CustomDatePicker required name="end" align="right" defaultValue={editRule?.end ?? toKey(addDays(new Date(), 14))} placeholder="DD/MM/YY" ariaLabel="Select end date" /></Field>
                 </div>
                 {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
                 <div className="flex justify-end gap-2 pt-3">

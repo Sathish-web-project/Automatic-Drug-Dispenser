@@ -29,6 +29,7 @@ import {
   type PatientRecord,
 } from '../../api'
 import CustomSelect from '../../components/CustomSelect'
+import CustomDatePicker from '../../components/common/CustomDatePicker'
 import { Badge, button, card, danger, Field, input, Modal, primary } from '../../ui'
 
 function initials(name: string) {
@@ -603,7 +604,13 @@ export default function CaregiverManagement({
                   </CustomSelect>
                 </Field>
                 <Field title="Date of Birth">
-                  <input type="date" name="dateOfBirth" defaultValue={target?.dateOfBirth ?? ''} className={input} />
+                  <CustomDatePicker
+                    name="dateOfBirth"
+                    defaultValue={target?.dateOfBirth ?? ''}
+                    placeholder="DD/MM/YY"
+                    ariaLabel="Select date of birth"
+                    yearRange={[1930, new Date().getFullYear()]}
+                  />
                 </Field>
               </div>
               <Field title="Caregiver Status">

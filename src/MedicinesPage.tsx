@@ -18,6 +18,7 @@ import type { PlatformState } from './Platform'
 import { button, card, Field, input, Modal, primary } from './ui'
 import { formatISTDateTime } from './utils/istTime'
 import CustomSelect from './components/CustomSelect'
+import CustomDatePicker from './components/common/CustomDatePicker'
 
 type StockTx = { id: string; medId: string; delta: number; reason: string; user: string; at: string }
 type DetailTab = 'Overview' | 'Stock History' | 'Dispensing History'
@@ -347,7 +348,7 @@ export default function MedicinesPage({
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <Field title="Compartment"><input required name="compartment" defaultValue={target?.compartment ?? ''} className={input} placeholder="Enter your compartment" /></Field>
-                  <Field title="Expiry Date"><input type="date" name="expiry" defaultValue={target?.expiry ?? ''} className={input} /></Field>
+                  <Field title="Expiry Date"><CustomDatePicker name="expiry" defaultValue={target?.expiry ?? ''} placeholder="DD/MM/YY" ariaLabel="Select expiry date" /></Field>
                 </div>
                 <Field title="Assigned Patient">
                   <CustomSelect name="patient" defaultValue={target?.patient ?? ''} className={input}>

@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ChevronDown } from 'lucide-react'
 import {
   addDaysToKey,
   buildMonthGrid,
+  formatDDMMYY,
   formatIndianDate,
   getTodayISTKey,
   MONTH_NAMES,
@@ -245,10 +246,10 @@ export default function Calendar({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-[#F8FAFC] px-3.5 py-2 text-xs">
           <span className="font-medium text-slate-600">
             Selected:{' '}
-            <strong className="text-[#2563EB]">{selectedKey ? formatIndianDate(selectedKey) : 'None'}</strong>
+            <strong className="text-[#2563EB] tabular-nums">{selectedKey ? formatDDMMYY(selectedKey) : 'None'}</strong>
           </span>
           <span className="font-medium text-slate-500">
-            Today (IST): <strong className="text-slate-800">{formatIndianDate(todayKey)}</strong>
+            Today (IST): <strong className="text-slate-800 tabular-nums">{formatDDMMYY(todayKey)}</strong>
           </span>
         </div>
       )}
@@ -285,12 +286,12 @@ export default function Calendar({
                 compact ? 'h-10' : 'h-12 sm:h-14'
               } ${
                 isSelected
-                  ? 'bg-[#2563EB] font-extrabold text-white shadow-sm shadow-blue-200'
+                  ? 'border border-blue-300 bg-blue-50 font-bold text-[#2563EB]'
                   : isToday
-                    ? 'bg-blue-50 font-extrabold text-[#2563EB] ring-1 ring-inset ring-blue-300 hover:bg-blue-100'
+                    ? 'border border-slate-200 bg-slate-50 font-bold text-[#2563EB] hover:bg-blue-50'
                     : cell.inCurrentMonth
-                      ? 'font-semibold text-slate-900 hover:bg-blue-50 hover:text-[#2563EB]'
-                      : 'font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600'
+                      ? 'border border-transparent font-semibold text-slate-900 hover:bg-slate-100'
+                      : 'border border-transparent font-medium text-slate-400 hover:bg-slate-50 hover:text-slate-600'
               } ${disabled ? 'cursor-not-allowed opacity-35 hover:bg-transparent hover:text-slate-400' : ''}`}
             >
               <span className={compact ? 'text-sm' : 'text-sm sm:text-[15px]'}>{cell.day}</span>
@@ -299,7 +300,7 @@ export default function Calendar({
                   {dots.map((cat) => (
                     <span
                       key={cat}
-                      className={`size-1.5 rounded-full ${isSelected ? 'bg-white' : EVENT_CATEGORY_META[cat].dot}`}
+                      className={`size-1.5 rounded-full ${EVENT_CATEGORY_META[cat].dot}`}
                     />
                   ))}
                 </span>
