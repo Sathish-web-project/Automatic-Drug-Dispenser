@@ -139,11 +139,11 @@ export default function ProfileSettingsPage({ user, isAdmin }: { user: AuthUser;
 
         <section className={`${card} p-5`}>
           <h2 className="flex items-center gap-2 font-bold text-ink"><Lock size={17} className="text-brand" /> Security &amp; Password</h2>
-          <form className="mt-4 grid gap-3" onSubmit={(e) => void savePassword(e)}>
-            <Field title="Current Password"><input required type="password" name="currentPassword" className={input} placeholder="Enter your current password" /></Field>
+          <form className="mt-4 grid gap-3" autoComplete="off" onSubmit={(e) => void savePassword(e)}>
+            <Field title="Current Password"><input required type="password" name="currentPassword" autoComplete="new-password" className={input} placeholder="Enter your current password" /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field title="New Password"><input required minLength={8} type="password" name="newPassword" className={input} placeholder="Enter your new password" /></Field>
-              <Field title="Confirm Password"><input required minLength={8} type="password" name="confirmPassword" className={input} placeholder="Enter your confirm password" /></Field>
+              <Field title="New Password"><input required minLength={8} type="password" name="newPassword" autoComplete="new-password" className={input} placeholder="Enter your new password" /></Field>
+              <Field title="Confirm Password"><input required minLength={8} type="password" name="confirmPassword" autoComplete="new-password" className={input} placeholder="Enter your confirm password" /></Field>
             </div>
             <div className="flex justify-end pt-1">
               <button type="submit" disabled={saving} className={primary}>Change Password</button>

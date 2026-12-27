@@ -606,7 +606,7 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
       {/* Create / Edit Patient Modal */}
       {(modal === 'create' || (modal === 'edit' && target)) && (
         <Modal title={modal === 'edit' && target ? `Edit Patient · ${target.id}` : 'Register New Patient'} wide onClose={() => setModal(null)}>
-          <form className="space-y-4" onSubmit={(e) => void handleSave(e, modal === 'edit')}>
+          <form className="space-y-4" autoComplete="off" onSubmit={(e) => void handleSave(e, modal === 'edit')}>
             <div>
               <p className="mb-2 text-xs font-bold tracking-wider text-muted uppercase">Patient Information</p>
               <div className="grid gap-3 sm:grid-cols-2">

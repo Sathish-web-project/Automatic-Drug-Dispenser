@@ -561,7 +561,7 @@ export default function CaregiverManagement({
           wide
           onClose={() => setModal(null)}
         >
-          <form className="space-y-4" onSubmit={(e) => void handleSaveCaregiver(e, modal === 'edit')}>
+          <form className="space-y-4" autoComplete="off" onSubmit={(e) => void handleSaveCaregiver(e, modal === 'edit')}>
             <div className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-slate-50/70 p-3.5">
               <CaregiverAvatar name={target?.fullName || 'Caregiver'} image={photoPreview} size="lg" />
               <div className="space-y-1.5">

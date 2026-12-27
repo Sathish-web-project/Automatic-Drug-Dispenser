@@ -425,20 +425,20 @@ export default function UserManagement({ onUnauthorized }: { onUnauthorized?: ()
 
       {modal === 'create' && (
         <Modal title="Create Client Account" onClose={() => setModal(null)}>
-          <form className="grid gap-3.5" onSubmit={(e) => void handleCreate(e)}>
+          <form className="grid gap-3.5" autoComplete="off" onSubmit={(e) => void handleCreate(e)}>
             <Field title="Client Name">
-              <input required minLength={2} name="name" className={input} placeholder="Enter your client name" />
+              <input required minLength={2} name="name" autoComplete="off" className={input} placeholder="Enter your client name" />
             </Field>
             <Field title="Email Address">
               <div className="relative">
                 <Mail size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted" />
-                <input required type="email" name="email" className={`${input} pl-9`} placeholder="Enter your email address" />
+                <input required type="email" name="email" autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${input} pl-9`} placeholder="Enter your email address" />
               </div>
             </Field>
             <Field title="Phone Number">
               <div className="relative">
                 <Phone size={16} className="pointer-events-none absolute top-3.5 left-3 text-muted" />
-                <input type="tel" name="phone" className={`${input} pl-9`} placeholder="Enter your phone number" />
+                <input type="tel" name="phone" autoComplete="off" className={`${input} pl-9`} placeholder="Enter your phone number" />
               </div>
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -449,6 +449,7 @@ export default function UserManagement({ onUnauthorized }: { onUnauthorized?: ()
                     type={showPw ? 'text' : 'password'}
                     minLength={8}
                     name="password"
+                    autoComplete="new-password"
                     className={`${input} pr-10`}
                     placeholder="Enter your temporary password"
                   />
@@ -469,6 +470,7 @@ export default function UserManagement({ onUnauthorized }: { onUnauthorized?: ()
                     type={showConfirmPw ? 'text' : 'password'}
                     minLength={8}
                     name="confirmPassword"
+                    autoComplete="new-password"
                     className={`${input} pr-10`}
                     placeholder="Enter your confirm password"
                   />

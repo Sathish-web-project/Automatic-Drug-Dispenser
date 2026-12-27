@@ -19,6 +19,16 @@
   body { color: var(--color-ink); background: var(--color-workspace); }
   button:not(:disabled), select { cursor: pointer; }
 
+  /* Prevent Chrome blue autofill tint from visually pre-marking inputs */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+    -webkit-text-fill-color: var(--color-ink);
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
   :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
     outline: 2px solid currentColor;
     outline-offset: 2px;

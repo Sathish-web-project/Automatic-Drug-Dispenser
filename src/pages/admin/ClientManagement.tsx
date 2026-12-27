@@ -19,6 +19,7 @@ export default function ClientManagement({ onOpenPatient }: { onOpenPatient: (id
   const [statusFilter, setStatusFilter] = useState('All')
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [formError, setFormError] = useState('')
+  const [createUnlocked, setCreateUnlocked] = useState(false)
   const [modal, setModal] = useState<'create' | 'edit' | 'reset' | 'delete' | 'details' | null>(null)
   const [target, setTarget] = useState<ClientRecord | null>(null)
   const [detailData, setDetailData] = useState<{ patients: PatientRecord[]; activity: PatientActivity[] } | null>(null)
@@ -251,26 +252,68 @@ export default function ClientManagement({ onOpenPatient }: { onOpenPatient: (id
       )}
 
       {modal === 'create' && (
-        <Modal title="Create Client Account" onClose={() => setModal(null)}>
-          <form className="grid gap-3.5" onSubmit={(e) => void handleCreate(e)}>
-            <Field title="Client Name"><input required name="name" className={input} placeholder="Enter your client name" /></Field>
+        <Modal title="Create Client Account" onClose={() => { setModal(null); setCreateUnlocked(false) }}>
+          <form className="grid gap-3.5" autoComplete="off" onSubmit={(e) => void handleCreate(e)}>
+            <Field title="Client Name"><input required name="name" autoComplete="off" className={input} placeholder="Enter your client name" /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field title="Email Address"><input required type="email" name="email" className={input} placeholder="Enter your email address" /></Field>
-              <Field title="Phone Number"><input name="phone" className={input} placeholder="Enter your phone number" /></Field>
+              <Field title="Email Address">
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  readOnly={!createUnlocked}
+                  onFocus={() => setCreateUnlocked(true)}
+                  onMouseDown={() => setCreateUnlocked(true)}
+                  onTouchStart={() => setCreateUnlocked(true)}
+                  className={input}
+                  placeholder="Enter your email address"
+                />
+              </Field>
+              <Field title="Phone Number"><input name="phone" autoComplete="off" className={input} placeholder="Enter your phone number" /></Field>
             </div>
-            <Field title="Address"><input name="address" className={input} placeholder="Enter your address" /></Field>
+            <Field title="Address"><input name="address" autoComplete="off" className={input} placeholder="Enter your address" /></Field>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field title="Password">
                 <div className="relative">
-                  <input required minLength={8} type={showPw ? 'text' : 'password'} name="password" className={`${input} pr-10`} placeholder="Enter your password" />
+                  <input
+                    required
+                    minLength={8}
+                    type={showPw ? 'text' : 'password'}
+                    name="password"
+                    autoComplete="new-password"
+                    readOnly={!createUnlocked}
+                    onFocus={() => setCreateUnlocked(true)}
+                    onMouseDown={() => setCreateUnlocked(true)}
+                    onTouchStart={() => setCreateUnlocked(true)}
+                    className={`${input} pr-10`}
+                    placeholder="Enter your password"
+                  />
                   <button type="button" onClick={() => setShowPw((v) => !v)} className="absolute top-2.5 right-2 text-muted">{showPw ? <EyeOff size={15} /> : <Eye size={15} />}</button>
                 </div>
               </Field>
-              <Field title="Confirm Password"><input required minLength={8} type={showPw ? 'text' : 'password'} name="confirmPassword" className={input} placeholder="Enter your confirm password" /></Field>
+              <Field title="Confirm Password">
+                <input
+                  required
+                  minLength={8}
+                  type={showPw ? 'text' : 'password'}
+                  name="confirmPassword"
+                  autoComplete="new-password"
+                  readOnly={!createUnlocked}
+                  onFocus={() => setCreateUnlocked(true)}
+                  onMouseDown={() => setCreateUnlocked(true)}
+                  onTouchStart={() => setCreateUnlocked(true)}
+                  className={input}
+                  placeholder="Enter your confirm password"
+                />
+              </Field>
             </div>
             <Field title="Account Status"><CustomSelect name="status" className={input} defaultValue="Active"><option value="Active">Active</option><option value="Inactive">Inactive</option></CustomSelect></Field>
             {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
-            <div className="flex justify-end gap-2 pt-2"><button type="button" className={button} onClick={() => setModal(null)}>Cancel</button><button type="submit" className={primary} disabled={saving}>{saving ? 'Creating…' : 'Create Client'}</button></div>
+            <div className="flex justify-end gap-2 pt-2"><button type="button" className={button} onClick={() => { setModal(null); setCreateUnlocked(false) }}>Cancel</button><button type="submit" className={primary} disabled={saving}>{saving ? 'Creating…' : 'Create Client'}</button></div>
           </form>
         </Modal>
       )}
@@ -292,12 +335,12 @@ export default function ClientManagement({ onOpenPatient }: { onOpenPatient: (id
       )}
 
       {modal === 'reset' && target && (
-        <Modal title={`Reset Password · ${target.client_name}`} onClose={() => setModal(null)}>
-          <form className="grid gap-3.5" onSubmit={(e) => void handleReset(e)}>
-            <Field title="New Password"><input required minLength={8} type={showPw ? 'text' : 'password'} name="password" className={input} placeholder="Enter your new password" /></Field>
-            <Field title="Confirm Password"><input required minLength={8} type={showPw ? 'text' : 'password'} name="confirmPassword" className={input} placeholder="Enter your confirm password" /></Field>
+        <Modal title={`Reset Password · ${target.client_name}`} onClose={() => { setModal(null); setCreateUnlocked(false) }}>
+          <form className="grid gap-3.5" autoComplete="off" onSubmit={(e) => void handleReset(e)}>
+            <Field title="New Password"><input required minLength={8} type={showPw ? 'text' : 'password'} name="password" autoComplete="new-password" readOnly={!createUnlocked} onFocus={() => setCreateUnlocked(true)} onMouseDown={() => setCreateUnlocked(true)} className={input} placeholder="Enter your new password" /></Field>
+            <Field title="Confirm Password"><input required minLength={8} type={showPw ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" readOnly={!createUnlocked} onFocus={() => setCreateUnlocked(true)} onMouseDown={() => setCreateUnlocked(true)} className={input} placeholder="Enter your confirm password" /></Field>
             {formError && <p role="alert" className="text-xs font-semibold text-red-700">{formError}</p>}
-            <div className="flex justify-end gap-2"><button type="button" className={button} onClick={() => setModal(null)}>Cancel</button><button type="submit" className={primary} disabled={saving}>Reset Password</button></div>
+            <div className="flex justify-end gap-2"><button type="button" className={button} onClick={() => { setModal(null); setCreateUnlocked(false) }}>Cancel</button><button type="submit" className={primary} disabled={saving}>Reset Password</button></div>
           </form>
         </Modal>
       )}

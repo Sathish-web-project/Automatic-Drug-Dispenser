@@ -454,7 +454,7 @@ export function PublicPage({navigate,user}:{navigate:(p:string,ctx?:'ADMIN'|'CLI
               <button type="button" className={button} onClick={()=>navigate('Login','ADMIN')}>Admin Login</button>
             </div>
           </div>
-          <form className={`${card} grid gap-3.5 p-6`} onSubmit={e=>void submitContactInquiry(e)} noValidate>
+          <form className={`${card} grid gap-3.5 p-6`} autoComplete="off" onSubmit={e=>void submitContactInquiry(e)} noValidate>
             <Field title="Your Name">
               <input
                 required
@@ -463,6 +463,7 @@ export function PublicPage({navigate,user}:{navigate:(p:string,ctx?:'ADMIN'|'CLI
                 onChange={e=>{setContactName(e.target.value);if(contactError)setContactError('');if(contactSent)setContactSent('')}}
                 maxLength={120}
                 disabled={contactBusy}
+                autoComplete="off"
                 placeholder="Enter your name"
               />
             </Field>
@@ -475,6 +476,7 @@ export function PublicPage({navigate,user}:{navigate:(p:string,ctx?:'ADMIN'|'CLI
                 onChange={e=>{setContactEmail(e.target.value);if(contactError)setContactError('');if(contactSent)setContactSent('')}}
                 maxLength={160}
                 disabled={contactBusy}
+                autoComplete="off"
                 placeholder="Enter your email address"
               />
             </Field>
