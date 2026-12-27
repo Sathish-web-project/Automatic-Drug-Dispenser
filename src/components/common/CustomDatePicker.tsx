@@ -61,21 +61,25 @@ export default function CustomDatePicker({
   const popupRef = useRef<HTMLDivElement>(null)
 
   const selected = value !== undefined ? value : internal
-  const parsedSelected = parseDateKey(selected)
-  const parsedToday = parseDateKey(todayKey)!
+  const parsedSelected = useMemo(() => parseDateKey(selected), [selected])
+  const parsedToday = useMemo(() => parseDateKey(todayKey)!, [todayKey])
 
   const [viewYear, setViewYear] = useState(parsedSelected?.year ?? parsedToday.year)
   const [viewMonth, setViewMonth] = useState(parsedSelected?.month ?? parsedToday.month)
+  const [portalHost, setPortalHost] = useState<HTMLElement>(() => document.body)
 
-  // Keep calendar month synced when opening or when external value changes
-  useEffect(() => {
+  // Keep calendar month synced ONLY when opening the popup
+  useLayoutEffect(() => {
     if (open) {
       const p = parseDateKey(selected) ?? parsedToday
       setViewYear(p.year)
       setViewMonth(p.month)
       setMonthPickerOpen(false)
+      setPortalHost((triggerRef.current?.closest('dialog') as HTMLElement | null) ?? document.body)
     }
-  }, [open, selected, parsedToday])
+    // Intentionally depend only on `open` so month/year navigation never snaps back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   const disabledSet = useMemo(() => new Set(disabledDates ?? []), [disabledDates])
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth])
@@ -146,15 +150,17 @@ export default function CustomDatePicker({
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
         if (monthPickerOpen) setMonthPickerOpen(false)
         else setOpen(false)
       }
     }
     document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
     return () => {
       document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('keydown', onKey, true)
     }
   }, [open, monthPickerOpen])
 
@@ -229,7 +235,13 @@ export default function CustomDatePicker({
           aria-label={ariaLabel}
           aria-expanded={open}
           aria-haspopup="dialog"
-          onClick={() => !disabled && setOpen((v) => !v)}
+          onClick={() => {
+            if (disabled) return
+            if (!open) {
+              setPortalHost((triggerRef.current?.closest('dialog') as HTMLElement | null) ?? document.body)
+            }
+            setOpen((v) => !v)
+          }}
           className="flex min-h-9 flex-1 items-center gap-2 text-left focus-visible:outline-none"
         >
           <CalendarDays size={16} className="shrink-0 text-[#2563EB]" />
@@ -407,7 +419,7 @@ export default function CustomDatePicker({
               </button>
             </div>
           </div>,
-          document.body,
+          portalHost,
         )}
     </div>
   )
