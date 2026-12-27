@@ -280,9 +280,39 @@ const dispensingSteps=[
 
 export function PublicPage({navigate,user}:{navigate:(p:string,ctx?:'ADMIN'|'CLIENT')=>void;user?:AuthUser|null}){
   const [view,setView]=useState<View>('Assembled'),[selected,setSelected]=useState('HW-015')
-  const [contactSent,setContactSent]=useState(false)
+  const [contactName,setContactName]=useState('')
+  const [contactEmail,setContactEmail]=useState('')
+  const [contactMessage,setContactMessage]=useState('')
+  const [contactBusy,setContactBusy]=useState(false)
+  const [contactError,setContactError]=useState('')
+  const [contactSent,setContactSent]=useState('')
   const navLinks=['Home','About MediMate','Features','How It Works','Benefits','Contact Us']
   const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:'smooth'})
+
+  const submitContactInquiry=async(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault()
+    if(contactBusy) return
+    setContactError('')
+    setContactSent('')
+    const name=contactName.trim()
+    const email=contactEmail.trim().toLowerCase()
+    const message=contactMessage.trim()
+    if(!name||name.length<2) return setContactError('Please enter your name (at least 2 characters).')
+    if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setContactError('Please enter a valid email address.')
+    if(!message||message.length<5) return setContactError('Please enter your message (at least 5 characters).')
+    setContactBusy(true)
+    try{
+      const res=await api.submitInquiry({name,email,message})
+      setContactSent(res.message||'Thank you for contacting MediMate. Your inquiry has been received.')
+      setContactName('')
+      setContactEmail('')
+      setContactMessage('')
+    }catch(err){
+      setContactError(err instanceof Error?err.message:'Unable to submit your inquiry right now. Please try again.')
+    }finally{
+      setContactBusy(false)
+    }
+  }
 
   return <div className="min-h-screen bg-white text-ink">
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
@@ -423,12 +453,47 @@ export function PublicPage({navigate,user}:{navigate:(p:string,ctx?:'ADMIN'|'CLI
               <button type="button" className={button} onClick={()=>navigate('Login','ADMIN')}>Admin Login</button>
             </div>
           </div>
-          <form className={`${card} grid gap-3.5 p-6`} onSubmit={e=>{e.preventDefault();setContactSent(true);e.currentTarget.reset()}}>
-            <Field title="Your Name"><input required className={input} placeholder="Enter your name"/></Field>
-            <Field title="Email Address"><input required type="email" className={input} placeholder="Enter your email address"/></Field>
-            <Field title="Message"><textarea required rows={3} className={`${input} py-2.5`} placeholder="Enter your message"/></Field>
-            <button type="submit" className={primary}>Send Inquiry<ArrowRight size={15}/></button>
-            {contactSent&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">Thank you for contacting MediMate. Your inquiry has been noted.</p>}
+          <form className={`${card} grid gap-3.5 p-6`} onSubmit={e=>void submitContactInquiry(e)} noValidate>
+            <Field title="Your Name">
+              <input
+                required
+                className={input}
+                value={contactName}
+                onChange={e=>{setContactName(e.target.value);if(contactError)setContactError('');if(contactSent)setContactSent('')}}
+                maxLength={120}
+                disabled={contactBusy}
+                placeholder="Enter your name"
+              />
+            </Field>
+            <Field title="Email Address">
+              <input
+                required
+                type="email"
+                className={input}
+                value={contactEmail}
+                onChange={e=>{setContactEmail(e.target.value);if(contactError)setContactError('');if(contactSent)setContactSent('')}}
+                maxLength={160}
+                disabled={contactBusy}
+                placeholder="Enter your email address"
+              />
+            </Field>
+            <Field title="Message">
+              <textarea
+                required
+                rows={3}
+                className={`${input} py-2.5`}
+                value={contactMessage}
+                onChange={e=>{setContactMessage(e.target.value);if(contactError)setContactError('');if(contactSent)setContactSent('')}}
+                maxLength={3000}
+                disabled={contactBusy}
+                placeholder="Enter your message"
+              />
+            </Field>
+            <button type="submit" className={`${primary} disabled:bg-slate-400`} disabled={contactBusy}>
+              {contactBusy?<><Loader2 size={15} className="animate-spin"/>Sending Inquiry…</>:<>Send Inquiry<ArrowRight size={15}/></>}
+            </button>
+            {contactError&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800">{contactError}</p>}
+            {contactSent&&<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-900">{contactSent}</p>}
           </form>
         </div>
       </section>

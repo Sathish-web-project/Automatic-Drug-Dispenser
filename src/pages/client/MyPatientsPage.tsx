@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Box, Cpu, RefreshCw, Users } from 'lucide-react'
+import { Box, Cpu, HeartHandshake, Mail, Phone, RefreshCw, Users } from 'lucide-react'
 import { api, type PatientRecord } from '../../api'
 import { Badge, button, card } from '../../ui'
 
@@ -69,6 +69,44 @@ export default function MyPatientsPage({
                 <div className="flex justify-between"><dt className="text-muted">Next Medicine Time</dt><dd className="font-semibold text-teal-800">{p.nextSchedule ? `${p.nextSchedule.scheduled_time}` : '—'}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">Emergency Alerts</dt><dd className={`font-bold ${(p.activeAlerts || 0) > 0 ? 'text-red-700' : 'text-emerald-700'}`}>{p.activeAlerts || 0} active</dd></div>
               </dl>
+
+              {p.caregiver_required && p.assigned_caregiver && (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 text-xs">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1 font-bold tracking-wider text-teal-800 uppercase">
+                      <HeartHandshake size={12} /> Assigned Caregiver
+                    </span>
+                    <span className="rounded-full border border-teal-200 bg-white px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                      Assigned
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    {p.assigned_caregiver.profileImage ? (
+                      <img
+                        src={p.assigned_caregiver.profileImage}
+                        alt={p.assigned_caregiver.fullName}
+                        className="size-9 shrink-0 rounded-full border border-teal-200 object-cover"
+                      />
+                    ) : (
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-bold text-teal-800">
+                        {p.assigned_caregiver.fullName.split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() || '').join('')}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-ink">{p.assigned_caregiver.fullName}</p>
+                      {p.assigned_caregiver.specialization && (
+                        <p className="truncate text-[11px] font-medium text-teal-700">{p.assigned_caregiver.specialization}</p>
+                      )}
+                      <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted">
+                        <Mail size={10} /> {p.assigned_caregiver.email}
+                      </p>
+                      <p className="flex items-center gap-1 truncate text-[11px] text-muted">
+                        <Phone size={10} /> {p.assigned_caregiver.mobileNumber}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <span className="mt-1 inline-flex items-center justify-center gap-2 rounded-lg bg-teal-600 px-3 py-2 text-xs font-bold text-white">
                 <Box size={14} /> Open 3D Patient Monitoring

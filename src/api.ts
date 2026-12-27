@@ -118,6 +118,79 @@ export type ClientRecord = {
   last_login?: string | null
 }
 
+export type AssignedCaregiverSummary = {
+  id: string
+  fullName: string
+  email: string
+  mobileNumber: string
+  specialization: string
+  qualification?: string
+  experience?: string
+  profileImage: string
+  status?: UserStatus
+  assignmentId?: string
+  assignmentStatus: 'Assigned'
+  assignedAt: string | null
+}
+
+export type CaregiverRecord = {
+  id: string
+  fullName: string
+  email: string
+  mobileNumber: string
+  gender: string
+  dateOfBirth: string
+  address: string
+  qualification: string
+  experience: string
+  specialization: string
+  emergencyContact: string
+  profileImage: string
+  status: UserStatus
+  createdAt: string
+  updatedAt: string
+  assignedPatientId: string | null
+  assignedPatientName: string | null
+  assignedClientId: string | null
+  assignedClientName: string | null
+  assignmentId: string | null
+  assignedAt: string | null
+  assignmentStatus: 'Assigned' | 'Available'
+}
+
+export type CaregiverStats = {
+  totalCaregivers: number
+  activeCaregivers: number
+  assignedCaregivers: number
+  availableCaregivers: number
+  patientsRequiringCaregivers: number
+  patientsWithoutCaregivers: number
+  awaitingAssignment: number
+}
+
+export type CaregiverAssignmentHistoryEntry = {
+  id: string
+  patientId?: string
+  patientName?: string
+  clientId?: string | null
+  clientName?: string | null
+  caregiverId?: string | null
+  caregiverName?: string | null
+  assignmentStatus: 'Assigned' | 'Unassigned' | 'No Caregiver Required' | 'Awaiting Assignment'
+  assignedAt: string | null
+  unassignedAt: string | null
+  createdAt: string
+}
+
+export type PatientCaregiverResponse = {
+  patientId: string
+  clientId?: string | null
+  caregiverRequired: boolean
+  assignmentStatus: 'Caregiver Assigned' | 'Awaiting Assignment' | 'No Caregiver Required'
+  caregiver: AssignedCaregiverSummary | null
+  history?: CaregiverAssignmentHistoryEntry[]
+}
+
 export type PatientRecord = {
   id: string
   patient_name: string
@@ -131,6 +204,9 @@ export type PatientRecord = {
   medical_conditions: string
   prescription_notes: string
   medical_report_id: string | null
+  caregiver_required?: boolean
+  assigned_caregiver?: AssignedCaregiverSummary | null
+  caregiver_assignment_status?: 'Caregiver Assigned' | 'Awaiting Assignment' | 'No Caregiver Required'
   device_id?: string | null
   device_name?: string | null
   connection_status?: string | null
@@ -316,6 +392,39 @@ export type DailyStat = {
   pending: number
 }
 
+export type InquiryStatus = 'New' | 'Read' | 'In Progress' | 'Resolved'
+
+export type Inquiry = {
+  id: string
+  name: string
+  email: string
+  message: string
+  status: InquiryStatus
+  isRead: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export type InquiryCounts = {
+  total: number
+  newCount: number
+  readCount: number
+  inProgressCount: number
+  resolvedCount: number
+  unreadCount: number
+}
+
+export type InquiryListResponse = {
+  inquiries: Inquiry[]
+  counts: InquiryCounts
+  pagination: {
+    page: number
+    limit: number
+    total: number
+    totalPages: number
+  }
+}
+
 export type AdminDashboardData = {
   kpis: {
     totalClients: number
@@ -333,6 +442,7 @@ export type AdminDashboardData = {
     deviceErrors: number
     adherenceRate: number
   }
+  inquiries?: InquiryCounts
   charts: {
     days?: number
     dailyCollections: DailyStat[]
@@ -730,4 +840,79 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(payload),
     }),
+
+  // Contact Inquiries (public POST, admin-only management)
+  submitInquiry: (payload: { name: string; email: string; message: string }) =>
+    request<{ inquiry: { id: string; createdAt: string }; message: string }>('/api/inquiries', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  listInquiries: (params?: { search?: string; status?: string; sort?: 'newest' | 'oldest'; page?: number; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.search?.trim()) qs.set('search', params.search.trim())
+    if (params?.status && params.status !== 'All') qs.set('status', params.status)
+    if (params?.sort) qs.set('sort', params.sort)
+    if (params?.page) qs.set('page', String(params.page))
+    if (params?.limit) qs.set('limit', String(params.limit))
+    return request<InquiryListResponse>(`/api/inquiries${qs.toString() ? `?${qs}` : ''}`)
+  },
+  getInquiry: (id: string) => request<{ inquiry: Inquiry }>(`/api/inquiries/${encodeURIComponent(id)}`),
+  updateInquiry: (id: string, patch: { status?: InquiryStatus; isRead?: boolean }) =>
+    request<{ inquiry: Inquiry; counts: InquiryCounts }>(`/api/inquiries/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    }),
+  deleteInquiry: (id: string) =>
+    request<{ status: string; id: string; counts: InquiryCounts }>(`/api/inquiries/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  // Caregiver Management & Optional Patient-Caregiver Assignments
+  listCaregivers: (params?: { search?: string; filter?: string; sort?: string }) => {
+    const qs = new URLSearchParams()
+    if (params?.search?.trim()) qs.set('search', params.search.trim())
+    if (params?.filter && params.filter !== 'all') qs.set('filter', params.filter)
+    if (params?.sort) qs.set('sort', params.sort)
+    return request<{ caregivers: CaregiverRecord[]; stats: CaregiverStats }>(`/api/caregivers${qs.toString() ? `?${qs}` : ''}`)
+  },
+  getCaregiver: (id: string) =>
+    request<{ caregiver: CaregiverRecord; history: CaregiverAssignmentHistoryEntry[] }>(`/api/caregivers/${encodeURIComponent(id)}`),
+  createCaregiver: (payload: Partial<CaregiverRecord> & { fullName: string; email: string; mobileNumber: string }) =>
+    request<{ caregiver: CaregiverRecord; stats: CaregiverStats; message: string }>('/api/caregivers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateCaregiver: (id: string, payload: Partial<CaregiverRecord>) =>
+    request<{ caregiver: CaregiverRecord; stats: CaregiverStats; message: string }>(`/api/caregivers/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  updateCaregiverStatus: (id: string, status: UserStatus, confirmResolve = false) =>
+    request<{ caregiver: CaregiverRecord; stats: CaregiverStats; unassignedPatientId: string | null; message: string }>(
+      `/api/caregivers/${encodeURIComponent(id)}/status`,
+      { method: 'PATCH', body: JSON.stringify({ status, confirmResolve }) },
+    ),
+  deleteCaregiver: (id: string) =>
+    request<{ status: string; id: string; stats: CaregiverStats; message: string }>(`/api/caregivers/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  getPatientCaregiver: (patientId: string) =>
+    request<PatientCaregiverResponse>(`/api/patients/${encodeURIComponent(patientId)}/caregiver`),
+  assignPatientCaregiver: (patientId: string, payload: { caregiverRequired: boolean; caregiverId?: string | null }) =>
+    request<PatientCaregiverResponse & { stats: CaregiverStats; message: string }>(
+      `/api/patients/${encodeURIComponent(patientId)}/caregiver`,
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
+  updatePatientCaregiver: (patientId: string, payload: { caregiverRequired: boolean; caregiverId?: string | null }) =>
+    request<PatientCaregiverResponse & { stats: CaregiverStats; message: string }>(
+      `/api/patients/${encodeURIComponent(patientId)}/caregiver`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+    ),
+  removePatientCaregiver: (patientId: string, setRequiredFalse = false) =>
+    request<PatientCaregiverResponse & { stats: CaregiverStats; message: string }>(
+      `/api/patients/${encodeURIComponent(patientId)}/caregiver${setRequiredFalse ? '?setRequiredFalse=true' : ''}`,
+      { method: 'DELETE' },
+    ),
+  clientPatientCaregiver: (patientId: string) =>
+    request<PatientCaregiverResponse>(`/api/client/patients/${encodeURIComponent(patientId)}/caregiver`),
 }

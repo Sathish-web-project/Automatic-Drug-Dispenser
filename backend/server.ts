@@ -12,28 +12,49 @@ import jwt from 'jsonwebtoken'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 import {
+  assignCaregiverToPatientTx,
+  createCaregiver,
   createClientAccount,
+  createInquiry,
+  createNotification,
   createResetRequest,
   db,
+  deleteCaregiverTx,
+  deleteInquiryById,
   deleteUserById,
+  findCaregiverDuplicate,
+  findRecentDuplicateInquiry,
+  getCaregiverById,
+  getCaregiverStats,
   getClientById,
   getClientByUserId,
   getDbFilePath,
+  getInquiryById,
+  getInquiryCounts,
+  getPatientCaregiverInfo,
+  getPrimaryAdminUser,
   getUserByEmail,
   getUserById,
   initDatabase,
   listAuditLogs,
+  listCaregivers,
   listClients,
+  listInquiries,
   listPrescriptionAuditLogs,
   listResetRequests,
   listUsers,
   recordAudit,
   recordPatientActivity,
   recordPrescriptionAudit,
+  removeCaregiverAssignmentTx,
   resolveResetRequestsForUser,
   sanitizeUser,
+  setCaregiverStatusTx,
   shortId,
+  syncPatientAssignmentClient,
+  updateCaregiver,
   updateClientUser,
+  updateInquiry,
   updateLastLogin,
   updateUserPasswordHash,
   UPLOADS_DIR,
@@ -41,6 +62,7 @@ import {
   type DispensingCycleRow,
   type EmergencyAlertRow,
   type HardwareDeviceRow,
+  type InquiryStatus,
   type MedicalReportRow,
   type MedicineRow,
   type PatientRow,
@@ -472,6 +494,7 @@ app.get('/api/admin/dashboard', requireAuth, requireAdmin, (req, res) => {
       deviceErrors,
       adherenceRate,
     },
+    inquiries: getInquiryCounts(),
     charts: {
       days,
       dailyCollections: buildDailyStats(null, days),
@@ -906,8 +929,12 @@ app.get('/api/patients', requireAuth, (req: AuthedRequest, res) => {
     const medicineCount = Number(
       (db.prepare("SELECT COUNT(*) AS c FROM medicines WHERE patient_id = ? AND status = 'Active'").get(p.id) as { c: number }).c,
     )
+    const cgInfo = getPatientCaregiverInfo(p.id, false)
     return {
       ...p,
+      caregiver_required: Boolean(cgInfo?.caregiverRequired),
+      assigned_caregiver: cgInfo?.caregiver ?? null,
+      caregiver_assignment_status: cgInfo?.assignmentStatus ?? 'No Caregiver Required',
       nextSchedule: nextSchedule ?? null,
       latestCycle: latestCycle ?? null,
       activeAlerts,
@@ -932,6 +959,7 @@ app.post('/api/admin/patients', requireAuth, requireAdmin, (req: AuthedRequest, 
       medicalConditions: z.string().trim().max(500).optional().default(''),
       prescriptionNotes: z.string().trim().max(800).optional().default(''),
       deviceId: z.string().trim().optional().nullable(),
+      caregiverRequired: z.boolean().optional().default(false),
       status: z.enum(['Active', 'Inactive']).optional().default('Active'),
     })
     .safeParse(req.body)
@@ -953,8 +981,8 @@ app.post('/api/admin/patients', requireAuth, requireAdmin, (req: AuthedRequest, 
   const id = shortId('PT')
   const now = new Date().toISOString()
   db.prepare(
-    `INSERT INTO patients (id, patient_name, age, gender, assigned_client_id, contact_number, emergency_contact, medical_conditions, prescription_notes, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO patients (id, patient_name, age, gender, assigned_client_id, contact_number, emergency_contact, medical_conditions, prescription_notes, caregiver_required, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     parsed.data.patientName,
@@ -965,6 +993,7 @@ app.post('/api/admin/patients', requireAuth, requireAdmin, (req: AuthedRequest, 
     parsed.data.emergencyContact,
     parsed.data.medicalConditions,
     parsed.data.prescriptionNotes,
+    parsed.data.caregiverRequired ? 1 : 0,
     parsed.data.status,
     now,
     now,
@@ -1009,21 +1038,36 @@ app.put('/api/admin/patients/:id', requireAuth, requireAdmin, (req: AuthedReques
     }
   }
 
+  const nextClientId =
+    d.assignedClientId === '' || d.assignedClientId === null
+      ? null
+      : String(d.assignedClientId ?? existing.assigned_client_id ?? '') || null
+  const nextCaregiverReq =
+    typeof d.caregiverRequired === 'boolean' ? d.caregiverRequired : Boolean(existing.caregiver_required)
+
   db.prepare(
-    `UPDATE patients SET patient_name = ?, age = ?, gender = ?, assigned_client_id = ?, contact_number = ?, emergency_contact = ?, medical_conditions = ?, prescription_notes = ?, status = ?, updated_at = ? WHERE id = ?`,
+    `UPDATE patients SET patient_name = ?, age = ?, gender = ?, assigned_client_id = ?, contact_number = ?, emergency_contact = ?, medical_conditions = ?, prescription_notes = ?, caregiver_required = ?, status = ?, updated_at = ? WHERE id = ?`,
   ).run(
     String(d.patientName ?? existing.patient_name).trim(),
     Number(d.age ?? existing.age),
     String(d.gender ?? existing.gender).trim(),
-    d.assignedClientId === '' || d.assignedClientId === null ? null : String(d.assignedClientId ?? existing.assigned_client_id ?? '') || null,
+    nextClientId,
     String(d.contactNumber ?? existing.contact_number).trim(),
     String(d.emergencyContact ?? existing.emergency_contact).trim(),
     String(d.medicalConditions ?? existing.medical_conditions).trim(),
     String(d.prescriptionNotes ?? existing.prescription_notes).trim(),
+    nextCaregiverReq ? 1 : 0,
     d.status === 'Inactive' ? 'Inactive' : d.status === 'Active' ? 'Active' : existing.status,
     now,
     existing.id,
   )
+
+  if (!nextCaregiverReq && Boolean(existing.caregiver_required)) {
+    removeCaregiverAssignmentTx(existing.id, true)
+  } else {
+    syncPatientAssignmentClient(existing.id, nextClientId)
+  }
+  emitScopedEvent('caregiver:updated', { patientId: existing.id }, { clientId: nextClientId })
 
   if (d.deviceId !== undefined) {
     db.prepare('UPDATE hardware_devices SET patient_id = NULL WHERE patient_id = ?').run(existing.id)
@@ -2264,6 +2308,440 @@ app.post('/api/alarm/pouch-removed', requireAuth, (_req, res) => {
   alarmHistory.unshift(activeAlarm)
   io.emit('alarm:updated', activeAlarm)
   res.json(activeAlarm)
+})
+
+// ---------- Public Contact Inquiries & Admin Inquiries Management ----------
+
+const inquiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: { error: 'Too many inquiry submissions. Please wait a few minutes and try again.' },
+})
+
+const createInquirySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Please enter your name (at least 2 characters).')
+    .max(120, 'Name must be 120 characters or fewer.'),
+  email: z
+    .string()
+    .trim()
+    .email('Please enter a valid email address.')
+    .max(160, 'Email address must be 160 characters or fewer.'),
+  message: z
+    .string()
+    .trim()
+    .min(5, 'Please enter a message (at least 5 characters).')
+    .max(3000, 'Message must be 3000 characters or fewer.'),
+})
+
+const updateInquirySchema = z
+  .object({
+    status: z.enum(['New', 'Read', 'In Progress', 'Resolved'] as [InquiryStatus, ...InquiryStatus[]]).optional(),
+    isRead: z.boolean().optional(),
+  })
+  .refine((v) => v.status !== undefined || v.isRead !== undefined, {
+    message: 'Provide status or isRead to update this inquiry.',
+  })
+
+function stripControlChars(value: string) {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
+}
+
+app.post('/api/inquiries', inquiryLimiter, (req, res) => {
+  const parsed = createInquirySchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const name = stripControlChars(parsed.data.name)
+  const email = stripControlChars(parsed.data.email).toLowerCase()
+  const message = stripControlChars(parsed.data.message)
+  if (!name || !email || !message) {
+    return res.status(400).json({ error: 'All fields are required.' })
+  }
+
+  // Prevent accidental duplicate submissions within 15 seconds
+  const duplicate = findRecentDuplicateInquiry(email, message, 15)
+  if (duplicate) {
+    return res.status(429).json({
+      error: 'Your inquiry was just received. Please wait a moment before submitting it again.',
+    })
+  }
+
+  try {
+    const inquiry = createInquiry({ name, email, message })
+    const counts = getInquiryCounts()
+    recordAudit(email, 'SUBMIT_INQUIRY', 'inquiries', inquiry.id, `Public contact inquiry received from ${name}.`)
+
+    const admin = getPrimaryAdminUser()
+    if (admin) {
+      createNotification({
+        recipientUserId: admin.id,
+        title: `New inquiry from ${name}`,
+        message: message.length > 140 ? `${message.slice(0, 140)}…` : message,
+        notificationType: 'INQUIRY',
+        severity: 'Info',
+      })
+      emitScopedEvent('notification:created', { type: 'INQUIRY', inquiryId: inquiry.id }, { userId: admin.id })
+    }
+
+    emitScopedEvent('inquiry:created', { inquiry, counts }, {})
+    return res.status(201).json({
+      inquiry: { id: inquiry.id, createdAt: inquiry.createdAt },
+      message: 'Thank you for contacting MediMate! Your inquiry has been sent to our administrator.',
+    })
+  } catch (err) {
+    console.error('[Inquiries] Failed to save inquiry:', err)
+    return res.status(500).json({ error: 'Could not save your inquiry right now. Please try again.' })
+  }
+})
+
+app.get('/api/inquiries', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search : ''
+    const status = typeof req.query.status === 'string' ? req.query.status : 'All'
+    const sort = req.query.sort === 'oldest' ? 'oldest' : 'newest'
+    const page = Number(req.query.page || 1)
+    const limit = Number(req.query.limit || 20)
+    const result = listInquiries({ search, status, sort, page, limit })
+    return res.json(result)
+  } catch (err) {
+    console.error('[Inquiries] Failed to list inquiries:', err)
+    return res.status(500).json({ error: 'Unable to load inquiries.' })
+  }
+})
+
+app.get('/api/inquiries/:id', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const inquiry = getInquiryById(String(req.params.id))
+    if (!inquiry) return res.status(404).json({ error: 'Inquiry not found.' })
+    return res.json({ inquiry })
+  } catch (err) {
+    console.error('[Inquiries] Failed to fetch inquiry:', err)
+    return res.status(500).json({ error: 'Unable to load inquiry details.' })
+  }
+})
+
+app.patch('/api/inquiries/:id', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const parsed = updateInquirySchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+  try {
+    const updated = updateInquiry(String(req.params.id), parsed.data)
+    if (!updated) return res.status(404).json({ error: 'Inquiry not found.' })
+    const counts = getInquiryCounts()
+    recordAudit(
+      req.user!.email,
+      'UPDATE_INQUIRY',
+      'inquiries',
+      updated.id,
+      `Status=${updated.status}, isRead=${updated.isRead}.`,
+    )
+    emitScopedEvent('inquiry:updated', { inquiry: updated, counts }, {})
+    return res.json({ inquiry: updated, counts })
+  } catch (err) {
+    console.error('[Inquiries] Failed to update inquiry:', err)
+    return res.status(500).json({ error: 'Unable to update inquiry.' })
+  }
+})
+
+app.delete('/api/inquiries/:id', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  try {
+    const id = String(req.params.id)
+    const deleted = deleteInquiryById(id)
+    if (!deleted) return res.status(404).json({ error: 'Inquiry not found.' })
+    const counts = getInquiryCounts()
+    recordAudit(req.user!.email, 'DELETE_INQUIRY', 'inquiries', id, 'Deleted inquiry record.')
+    emitScopedEvent('inquiry:updated', { deletedId: id, counts }, {})
+    return res.json({ status: 'deleted', id, counts })
+  } catch (err) {
+    console.error('[Inquiries] Failed to delete inquiry:', err)
+    return res.status(500).json({ error: 'Unable to delete inquiry.' })
+  }
+})
+
+// ---------- Caregiver Management & Optional Patient-Caregiver Assignments ----------
+
+const profileImageSchema = z
+  .string()
+  .max(2_900_000, 'Profile photograph must be smaller than 2 MB.')
+  .refine(
+    (v) => v === '' || /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v),
+    'Profile photograph must be a PNG, JPEG, or WebP image.',
+  )
+
+const caregiverBaseSchema = z.object({
+  fullName: z.string().trim().min(2, 'Caregiver full name is required (at least 2 characters).').max(120),
+  email: z.string().trim().email('Please enter a valid email address.').max(160),
+  mobileNumber: z
+    .string()
+    .trim()
+    .min(7, 'Please enter a valid mobile number.')
+    .max(20, 'Mobile number is too long.')
+    .regex(/^[+\d\s()-]{7,20}$/, 'Please enter a valid mobile number.'),
+  gender: z.string().trim().max(32).optional().default(''),
+  dateOfBirth: z.string().trim().max(32).optional().default(''),
+  address: z.string().trim().max(400).optional().default(''),
+  qualification: z.string().trim().max(160).optional().default(''),
+  experience: z.string().trim().max(120).optional().default(''),
+  specialization: z.string().trim().max(160).optional().default(''),
+  emergencyContact: z.string().trim().max(64).optional().default(''),
+  profileImage: profileImageSchema.optional().default(''),
+  status: z.enum(['Active', 'Inactive']).optional().default('Active'),
+})
+
+const caregiverUpdateSchema = caregiverBaseSchema.partial()
+
+const assignCaregiverSchema = z.object({
+  caregiverRequired: z.boolean(),
+  caregiverId: z.string().trim().optional().nullable(),
+})
+
+app.post('/api/caregivers', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const parsed = caregiverBaseSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const dup = findCaregiverDuplicate(parsed.data.email, parsed.data.mobileNumber)
+  if (dup) return res.status(409).json({ error: dup })
+
+  try {
+    const caregiver = createCaregiver(parsed.data)
+    recordAudit(req.user!.email, 'CREATE_CAREGIVER', 'caregivers', caregiver.id, `Added caregiver ${caregiver.fullName}.`)
+    emitScopedEvent('caregiver:updated', { caregiverId: caregiver.id }, {})
+    return res.status(201).json({
+      caregiver,
+      stats: getCaregiverStats(),
+      message: `Caregiver ${caregiver.fullName} (${caregiver.id}) added successfully.`,
+    })
+  } catch (err) {
+    console.error('[Caregivers] Create failed:', err)
+    return res.status(500).json({ error: 'Could not create caregiver record.' })
+  }
+})
+
+app.get('/api/caregivers', requireAuth, requireAdmin, (req, res) => {
+  try {
+    const search = typeof req.query.search === 'string' ? req.query.search : ''
+    const filter = typeof req.query.filter === 'string' ? req.query.filter : 'all'
+    const sort = typeof req.query.sort === 'string' ? req.query.sort : 'newest'
+    return res.json(listCaregivers({ search, filter, sort }))
+  } catch (err) {
+    console.error('[Caregivers] List failed:', err)
+    return res.status(500).json({ error: 'Unable to load caregivers.' })
+  }
+})
+
+app.get('/api/caregivers/:id', requireAuth, requireAdmin, (req, res) => {
+  const detail = getCaregiverById(String(req.params.id))
+  if (!detail) return res.status(404).json({ error: 'Caregiver not found.' })
+  return res.json(detail)
+})
+
+app.put('/api/caregivers/:id', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const id = String(req.params.id)
+  const existing = getCaregiverById(id)
+  if (!existing) return res.status(404).json({ error: 'Caregiver not found.' })
+
+  const parsed = caregiverUpdateSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const nextEmail = parsed.data.email ?? existing.caregiver.email
+  const nextMobile = parsed.data.mobileNumber ?? existing.caregiver.mobileNumber
+  const dup = findCaregiverDuplicate(nextEmail, nextMobile, id)
+  if (dup) return res.status(409).json({ error: dup })
+
+  // If trying to deactivate an assigned caregiver via PUT, require explicit status endpoint resolution
+  if (parsed.data.status === 'Inactive' && existing.caregiver.assignmentStatus === 'Assigned') {
+    return res.status(409).json({
+      error: `Caregiver is currently assigned to ${existing.caregiver.assignedPatientName}. Reassign or remove the assignment before deactivating.`,
+    })
+  }
+
+  try {
+    const caregiver = updateCaregiver(id, parsed.data)
+    recordAudit(req.user!.email, 'UPDATE_CAREGIVER', 'caregivers', id, `Updated caregiver ${caregiver?.fullName}.`)
+    emitScopedEvent('caregiver:updated', { caregiverId: id, patientId: caregiver?.assignedPatientId }, { clientId: caregiver?.assignedClientId })
+    return res.json({
+      caregiver,
+      stats: getCaregiverStats(),
+      message: 'Caregiver details updated successfully.',
+    })
+  } catch (err) {
+    console.error('[Caregivers] Update failed:', err)
+    return res.status(500).json({ error: 'Could not update caregiver record.' })
+  }
+})
+
+app.patch('/api/caregivers/:id/status', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const parsed = z
+    .object({
+      status: z.enum(['Active', 'Inactive']),
+      confirmResolve: z.boolean().optional().default(false),
+    })
+    .safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const id = String(req.params.id)
+  const result = setCaregiverStatusTx(id, parsed.data.status, parsed.data.confirmResolve)
+  if (!result.ok) {
+    return res.status(result.code).json({
+      error: result.error,
+      ...(result.activeAssignment ? { activeAssignment: result.activeAssignment } : {}),
+    })
+  }
+
+  recordAudit(
+    req.user!.email,
+    'UPDATE_CAREGIVER_STATUS',
+    'caregivers',
+    id,
+    `Set status=${parsed.data.status}${result.unassignedPatientId ? `; unassigned patient ${result.unassignedPatientId}` : ''}.`,
+  )
+  if (result.unassignedPatientId) {
+    const patient = db.prepare('SELECT assigned_client_id FROM patients WHERE id = ?').get(result.unassignedPatientId) as
+      | { assigned_client_id: string | null }
+      | undefined
+    emitScopedEvent('caregiver:updated', { caregiverId: id, patientId: result.unassignedPatientId }, { clientId: patient?.assigned_client_id })
+  } else {
+    emitScopedEvent('caregiver:updated', { caregiverId: id }, {})
+  }
+  return res.json({
+    caregiver: result.caregiver,
+    stats: getCaregiverStats(),
+    unassignedPatientId: result.unassignedPatientId,
+    message: result.unassignedPatientId
+      ? `Caregiver deactivated and unassigned from patient ${result.unassignedPatientId} (now Awaiting Assignment).`
+      : `Caregiver status updated to ${parsed.data.status}.`,
+  })
+})
+
+app.delete('/api/caregivers/:id', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const id = String(req.params.id)
+  const result = deleteCaregiverTx(id)
+  if (!result.ok) return res.status(result.code).json({ error: result.error })
+  recordAudit(req.user!.email, 'DELETE_CAREGIVER', 'caregivers', id, 'Deleted caregiver record.')
+  emitScopedEvent('caregiver:updated', { deletedCaregiverId: id }, {})
+  return res.json({ status: 'deleted', id, stats: getCaregiverStats(), message: 'Caregiver deleted successfully.' })
+})
+
+// Patient-Caregiver Assignment APIs
+app.post('/api/patients/:patientId/caregiver', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const parsed = assignCaregiverSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const patientId = String(req.params.patientId)
+  const result = assignCaregiverToPatientTx({
+    patientId,
+    caregiverRequired: parsed.data.caregiverRequired,
+    caregiverId: parsed.data.caregiverId,
+  })
+  if (!result.ok) return res.status(result.code).json({ error: result.error })
+
+  recordAudit(
+    req.user!.email,
+    'ASSIGN_CAREGIVER',
+    'patients',
+    patientId,
+    `caregiverRequired=${result.data.caregiverRequired}, status=${result.data.assignmentStatus}, caregiver=${result.data.caregiver?.id || 'none'}.`,
+  )
+  emitScopedEvent('caregiver:updated', { patientId, caregiverId: result.data.caregiver?.id || null }, { clientId: result.data.clientId })
+  return res.json({
+    ...result.data,
+    stats: getCaregiverStats(),
+    message:
+      result.data.assignmentStatus === 'Caregiver Assigned'
+        ? `Assigned caregiver ${result.data.caregiver?.fullName} to patient.`
+        : result.data.assignmentStatus === 'Awaiting Assignment'
+          ? 'Patient marked as Caregiver Required (Awaiting Assignment).'
+          : 'Updated to No Caregiver Required.',
+  })
+})
+
+app.patch('/api/patients/:patientId/caregiver', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const parsed = assignCaregiverSchema.safeParse(req.body)
+  if (!parsed.success) return res.status(400).json({ error: formatZodError(parsed.error) })
+
+  const patientId = String(req.params.patientId)
+  const result = assignCaregiverToPatientTx({
+    patientId,
+    caregiverRequired: parsed.data.caregiverRequired,
+    caregiverId: parsed.data.caregiverId,
+  })
+  if (!result.ok) return res.status(result.code).json({ error: result.error })
+
+  recordAudit(
+    req.user!.email,
+    'UPDATE_CAREGIVER_ASSIGNMENT',
+    'patients',
+    patientId,
+    `caregiverRequired=${result.data.caregiverRequired}, status=${result.data.assignmentStatus}, caregiver=${result.data.caregiver?.id || 'none'}.`,
+  )
+  emitScopedEvent('caregiver:updated', { patientId, caregiverId: result.data.caregiver?.id || null }, { clientId: result.data.clientId })
+  return res.json({
+    ...result.data,
+    stats: getCaregiverStats(),
+    message:
+      result.data.assignmentStatus === 'Caregiver Assigned'
+        ? `Caregiver assignment updated to ${result.data.caregiver?.fullName}.`
+        : result.data.assignmentStatus === 'Awaiting Assignment'
+          ? 'Patient marked as Awaiting Assignment.'
+          : 'Updated to No Caregiver Required.',
+  })
+})
+
+app.get('/api/patients/:patientId/caregiver', requireAuth, (req: AuthedRequest, res) => {
+  const patientId = String(req.params.patientId)
+  const patient = db.prepare('SELECT * FROM patients WHERE id = ? LIMIT 1').get(patientId) as PatientRow | undefined
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' })
+  if (!canAccessPatient(req.user!, patient)) {
+    return res.status(403).json({ error: 'You do not have permission to view this patient.' })
+  }
+  const isAdmin = req.user!.role === 'ADMIN'
+  const info = getPatientCaregiverInfo(patientId, isAdmin)
+  return res.json(info)
+})
+
+app.delete('/api/patients/:patientId/caregiver', requireAuth, requireAdmin, (req: AuthedRequest, res) => {
+  const patientId = String(req.params.patientId)
+  const setRequiredFalse = req.query.setRequiredFalse === 'true'
+  const result = removeCaregiverAssignmentTx(patientId, setRequiredFalse)
+  if (!result.ok) return res.status(result.code).json({ error: result.error })
+
+  recordAudit(req.user!.email, 'REMOVE_CAREGIVER_ASSIGNMENT', 'patients', patientId, 'Removed active caregiver assignment.')
+  emitScopedEvent('caregiver:updated', { patientId, caregiverId: null }, { clientId: result.data.clientId })
+  return res.json({
+    ...result.data,
+    stats: getCaregiverStats(),
+    message: 'Caregiver assignment removed successfully.',
+  })
+})
+
+// Client Portal – Strictly owner-scoped individual caregiver endpoint
+app.get('/api/client/patients/:patientId/caregiver', requireAuth, (req: AuthedRequest, res) => {
+  const patientId = String(req.params.patientId)
+  const patient = db.prepare('SELECT * FROM patients WHERE id = ? LIMIT 1').get(patientId) as PatientRow | undefined
+  if (!patient) return res.status(404).json({ error: 'Patient not found.' })
+  if (!canAccessPatient(req.user!, patient)) {
+    return res.status(403).json({ error: 'You do not have permission to access this patient caregiver information.' })
+  }
+  const info = getPatientCaregiverInfo(patientId, false)
+  // Never expose unassigned caregivers or history to clients
+  return res.json({
+    patientId: info!.patientId,
+    caregiverRequired: info!.caregiverRequired,
+    assignmentStatus: info!.assignmentStatus,
+    caregiver: info!.caregiver
+      ? {
+          id: info!.caregiver.id,
+          fullName: info!.caregiver.fullName,
+          email: info!.caregiver.email,
+          mobileNumber: info!.caregiver.mobileNumber,
+          specialization: info!.caregiver.specialization,
+          profileImage: info!.caregiver.profileImage,
+          assignmentStatus: 'Assigned',
+          assignedAt: info!.caregiver.assignedAt,
+        }
+      : null,
+  })
 })
 
 // Clean JSON 404 for unknown API routes

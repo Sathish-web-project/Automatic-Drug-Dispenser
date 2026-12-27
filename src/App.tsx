@@ -12,8 +12,10 @@ import {
   Cpu,
   ExternalLink,
   FileText,
+  HeartHandshake,
   HeartPulse,
   History,
+  Inbox,
   LayoutDashboard,
   Loader2,
   LogOut,
@@ -34,6 +36,8 @@ import MedicalReportsPage from './pages/admin/MedicalReportsPage'
 import MedicineManagement from './pages/admin/MedicineManagement'
 import MedicineScheduling from './pages/admin/MedicineScheduling'
 import HardwareManagement from './pages/admin/HardwareManagement'
+import CaregiverManagement from './pages/admin/CaregiverManagement'
+import InquiriesPage from './pages/admin/InquiriesPage'
 import ReportsAnalyticsPage from './pages/admin/ReportsAnalyticsPage'
 import ClientDashboard from './pages/client/ClientDashboard'
 import ClientHardwarePage from './pages/client/ClientHardwarePage'
@@ -51,6 +55,7 @@ const ADMIN_NAV = [
   ['Dashboard', LayoutDashboard],
   ['Client Management', Building2],
   ['Patient Management', Users],
+  ['Caregiver Management', HeartHandshake],
   ['Medical Reports', FileText],
   ['Medicine Management', Pill],
   ['Medicine Scheduling', CalendarDays],
@@ -59,6 +64,7 @@ const ADMIN_NAV = [
   ['Medicine Collection History', History],
   ['Emergency Alerts', BellRing],
   ['Notifications', Bell],
+  ['Inquiries', Inbox],
   ['Reports & Analytics', BarChart3],
   ['Settings', Settings],
 ] as const
@@ -82,48 +88,80 @@ const allProtected = new Set<string>([...adminNames, ...clientNames])
 const publicPages = ['Home', 'Login']
 const slug = (s: string) => s.toLowerCase().replaceAll(' ', '-').replaceAll('&', 'and')
 
-function parseHash(): { page: string; patientId: string | null } {
-  const raw = location.hash.slice(1)
-  if (!raw) return { page: 'Home', patientId: null }
-  const [pageSlug, param] = raw.split('/')
-  if (publicPages.some((p) => slug(p) === pageSlug)) {
-    return { page: publicPages.find((p) => slug(p) === pageSlug)!, patientId: null }
+function parseRoute(): { page: string; patientId: string | null; explicitPublic: boolean } {
+  // Support both hash routes (#caregiver-management, #/admin/caregiver-management)
+  // and direct path URLs (/admin/caregiver-management)
+  const rawHash = location.hash.replace(/^#\/?/, '').trim()
+  const rawPath = location.pathname.replace(/^\/+|\/+$/g, '').trim()
+  const source = rawHash || rawPath
+  if (!source) return { page: 'Home', patientId: null, explicitPublic: true }
+
+  const parts = source
+    .split('/')
+    .map((p) => p.trim())
+    .filter(Boolean)
+  // Strip optional leading "admin" or "client" prefix (e.g. /admin/caregiver-management)
+  if (parts.length > 1 && (parts[0].toLowerCase() === 'admin' || parts[0].toLowerCase() === 'client')) {
+    parts.shift()
   }
+
+  const pageSlug = (parts[0] || '').toLowerCase()
+  const param = parts[1]
+
+  if (!pageSlug || pageSlug === 'home') {
+    return { page: 'Home', patientId: null, explicitPublic: true }
+  }
+  const publicMatch = publicPages.find((p) => slug(p) === pageSlug)
+  if (publicMatch) {
+    return { page: publicMatch, patientId: null, explicitPublic: publicMatch === 'Home' }
+  }
+
   const match = [...allProtected].find((p) => slug(p) === pageSlug)
-  if (!match) return { page: 'Home', patientId: null }
-  return { page: match, patientId: match === 'Patient Monitoring' && param ? decodeURIComponent(param) : null }
+  if (!match) {
+    return { page: 'Home', patientId: null, explicitPublic: false }
+  }
+  return {
+    page: match,
+    patientId: match === 'Patient Monitoring' && param ? decodeURIComponent(param) : null,
+    explicitPublic: false,
+  }
 }
 
 export default function App() {
-  const initial = parseHash()
+  const initial = parseRoute()
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [loginPortal, setLoginPortal] = useState<'ADMIN' | 'CLIENT'>('CLIENT')
   const [accessNotice, setAccessNotice] = useState('')
-  const [liveToast, setLiveToast] = useState<string | null>(null)
+  const [liveToast, setLiveToast] = useState<{ message: string; kind: 'alert' | 'inquiry' } | null>(null)
 
   const [page, setPage] = useState(initial.page)
   const [activePatientId, setActivePatientId] = useState<string | null>(initial.patientId)
   const [refreshToken, setRefreshToken] = useState(0)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [unreadInquiryCount, setUnreadInquiryCount] = useState(0)
   const [activeAlertCount, setActiveAlertCount] = useState(0)
 
   const [mobile, setMobile] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const panel = useRef<HTMLDialogElement>(null)
   const menuBtn = useRef<HTMLButtonElement>(null)
+  const lastProgrammaticHashRef = useRef<string | null>(null)
 
   const isAdmin = authUser?.role === 'ADMIN'
 
   const go = useCallback((nextPage: string, param?: string) => {
+    let targetHash = slug(nextPage)
     if (nextPage === 'Login' && (param === 'ADMIN' || param === 'CLIENT')) {
       setLoginPortal(param)
-      location.hash = 'login'
+      targetHash = 'login'
     } else if (nextPage === 'Patient Monitoring' && param) {
       setActivePatientId(param)
-      location.hash = `patient-monitoring/${encodeURIComponent(param)}`
-    } else {
-      location.hash = slug(nextPage)
+      targetHash = `patient-monitoring/${encodeURIComponent(param)}`
+    }
+    lastProgrammaticHashRef.current = `#${targetHash}`
+    if (location.hash !== `#${targetHash}`) {
+      location.hash = targetHash
     }
     setPage(nextPage)
     setMobile(false)
@@ -132,9 +170,13 @@ export default function App() {
   }, [])
 
   const openPatient = useCallback((patientId: string) => {
+    const targetHash = `patient-monitoring/${encodeURIComponent(patientId)}`
     setActivePatientId(patientId)
+    lastProgrammaticHashRef.current = `#${targetHash}`
+    if (location.hash !== `#${targetHash}`) {
+      location.hash = targetHash
+    }
     setPage('Patient Monitoring')
-    location.hash = `patient-monitoring/${encodeURIComponent(patientId)}`
     setMobile(false)
     setProfileOpen(false)
     window.scrollTo({ top: 0 })
@@ -159,18 +201,32 @@ export default function App() {
     }
   }, [])
 
-  // Hash navigation listener
+  // Hash / history navigation listener (ignores self-triggered hash writes so HMR closures never bounce pages to Home)
   useEffect(() => {
     const onHash = () => {
-      const parsed = parseHash()
+      if (lastProgrammaticHashRef.current && location.hash === lastProgrammaticHashRef.current) {
+        lastProgrammaticHashRef.current = null
+        return
+      }
+      lastProgrammaticHashRef.current = null
+      const parsed = parseRoute()
+      // Only allow bouncing to Home when explicitly requested (#home or empty root), never on unknown/unmatched hashes while authenticated
+      if (!parsed.explicitPublic && parsed.page === 'Home' && authUser) {
+        setPage('Dashboard')
+        return
+      }
       setPage(parsed.page)
       if (parsed.patientId) setActivePatientId(parsed.patientId)
       setMobile(false)
       setProfileOpen(false)
     }
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
-  }, [])
+    window.addEventListener('popstate', onHash)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener('popstate', onHash)
+    }
+  }, [authUser])
 
   // Load badge counts when authenticated
   const loadBadges = useCallback(async () => {
@@ -179,6 +235,12 @@ export default function App() {
       const [nRes, aRes] = await Promise.all([api.listNotifications(), api.listAlerts()])
       setUnreadCount(nRes.notifications.filter((n) => !n.is_read).length)
       setActiveAlertCount(aRes.alerts.filter((a) => a.alert_status !== 'RESOLVED').length)
+      if (authUser.role === 'ADMIN') {
+        const iRes = await api.listInquiries({ page: 1, limit: 1 })
+        setUnreadInquiryCount(iRes.counts.unreadCount)
+      } else {
+        setUnreadInquiryCount(0)
+      }
     } catch {
       // ignore transient errors
     }
@@ -200,13 +262,36 @@ export default function App() {
       bump()
       try {
         const data = JSON.parse((e as MessageEvent).data)
-        setLiveToast(`URGENT: Missed medicine alert for ${data?.alert?.patient_name || 'a patient'}!`)
+        setLiveToast({
+          message: `URGENT: Missed medicine alert for ${data?.alert?.patient_name || 'a patient'}!`,
+          kind: 'alert',
+        })
         setTimeout(() => setLiveToast(null), 8000)
       } catch {
         // ignore
       }
     })
     es.addEventListener('notification:created', bump)
+    es.addEventListener('caregiver:updated', bump)
+    es.addEventListener('inquiry:updated', bump)
+    es.addEventListener('inquiry:created', (e) => {
+      bump()
+      if (authUser.role === 'ADMIN') {
+        try {
+          const data = JSON.parse((e as MessageEvent).data)
+          if (typeof data?.counts?.unreadCount === 'number') {
+            setUnreadInquiryCount(data.counts.unreadCount)
+          }
+          setLiveToast({
+            message: `New contact inquiry received from ${data?.inquiry?.name || 'a visitor'}.`,
+            kind: 'inquiry',
+          })
+          setTimeout(() => setLiveToast(null), 7000)
+        } catch {
+          // ignore
+        }
+      }
+    })
 
     return () => es.close()
   }, [authUser])
@@ -313,6 +398,7 @@ export default function App() {
           const active = page === name
           const isAlerts = name === 'Emergency Alerts' || name === 'Missed Dose Alerts'
           const isNotif = name === 'Notifications'
+          const isInquiries = name === 'Inquiries'
           return (
             <button
               key={name}
@@ -333,6 +419,9 @@ export default function App() {
               )}
               {isNotif && unreadCount > 0 && (
                 <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{unreadCount}</span>
+              )}
+              {isInquiries && unreadInquiryCount > 0 && (
+                <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">{unreadInquiryCount}</span>
               )}
             </button>
           )
@@ -417,9 +506,27 @@ export default function App() {
 
         <main className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6">
           {liveToast && (
-            <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-md">
-              <span className="flex items-center gap-2"><BellRing size={17} /> {liveToast}</span>
-              <button type="button" className="rounded bg-white/20 px-2.5 py-1 text-xs hover:bg-white/30" onClick={() => go(isAdmin ? 'Emergency Alerts' : 'Missed Dose Alerts')}>Respond</button>
+            <div
+              role={liveToast.kind === 'alert' ? 'alert' : 'status'}
+              className={`mb-4 flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-bold text-white shadow-md ${
+                liveToast.kind === 'alert' ? 'bg-red-600' : 'bg-blue-600'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {liveToast.kind === 'alert' ? <BellRing size={17} /> : <Inbox size={17} />}
+                {liveToast.message}
+              </span>
+              <button
+                type="button"
+                className="rounded bg-white/20 px-2.5 py-1 text-xs hover:bg-white/30"
+                onClick={() => {
+                  const target = liveToast.kind === 'alert' ? (isAdmin ? 'Emergency Alerts' : 'Missed Dose Alerts') : 'Inquiries'
+                  setLiveToast(null)
+                  go(target)
+                }}
+              >
+                {liveToast.kind === 'alert' ? 'Respond' : 'View'}
+              </button>
             </div>
           )}
 
@@ -434,10 +541,16 @@ export default function App() {
           {isAdmin && page === 'Dashboard' && <AdminDashboard onNavigate={go} onOpenPatient={openPatient} refreshToken={refreshToken} />}
           {isAdmin && page === 'Client Management' && <ClientManagement onOpenPatient={openPatient} />}
           {isAdmin && page === 'Patient Management' && <PatientManagement onOpenPatient={openPatient} />}
+          {isAdmin && page === 'Caregiver Management' && (
+            <CaregiverManagement refreshToken={refreshToken} onOpenPatient={openPatient} />
+          )}
           {isAdmin && page === 'Medical Reports' && <MedicalReportsPage />}
           {isAdmin && page === 'Medicine Management' && <MedicineManagement />}
           {isAdmin && page === 'Medicine Scheduling' && <MedicineScheduling onOpenPatient={openPatient} />}
           {isAdmin && page === '3D Hardware Management' && <HardwareManagement onOpenPatient={openPatient} />}
+          {isAdmin && page === 'Inquiries' && (
+            <InquiriesPage refreshToken={refreshToken} onCountsChange={(c) => setUnreadInquiryCount(c.unreadCount)} />
+          )}
           {isAdmin && page === 'Reports & Analytics' && <ReportsAnalyticsPage isAdmin />}
           {isAdmin && page === 'Settings' && <ProfileSettingsPage user={authUser} isAdmin />}
 

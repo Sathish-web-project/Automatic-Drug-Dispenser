@@ -121,6 +121,11 @@ export default function ClientDashboard({
                 </div>
                 <p className="mt-2 text-xs text-muted">Device: <strong className="font-mono text-ink">{p.device_id || 'Unassigned'}</strong></p>
                 <p className="mt-1 text-xs text-muted">Next Dose: <strong className="text-teal-800">{p.nextSchedule ? `${p.nextSchedule.scheduled_time} (${p.nextSchedule.medicine_name})` : 'None scheduled'}</strong></p>
+                {p.caregiver_required && p.assigned_caregiver && (
+                  <p className="mt-1.5 border-t border-line pt-1.5 text-xs text-teal-800">
+                    Caregiver: <strong>{p.assigned_caregiver.fullName}</strong> · {p.assigned_caregiver.mobileNumber}
+                  </p>
+                )}
               </button>
             ))}
           </div>

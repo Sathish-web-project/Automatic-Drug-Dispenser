@@ -5,8 +5,10 @@ import {
   ArrowLeft,
   Clock,
   Cpu,
+  HeartHandshake,
   History,
   Loader2,
+  Mail,
   Pencil,
   Phone,
   Pill,
@@ -16,7 +18,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react'
-import { api, type PatientMonitoringData, type PatientRecord, type ScheduleRecord } from '../api'
+import { api, type PatientCaregiverResponse, type PatientMonitoringData, type PatientRecord, type ScheduleRecord } from '../api'
 import DatePicker from '../components/calendar/DatePicker'
 import { getTodayISTKey } from '../components/calendar/dateUtils'
 import DispenseCyclePanel, { type LiveStage } from '../components/DispenseCyclePanel'
@@ -64,6 +66,7 @@ export default function PatientMonitoringPage({
 }) {
   const [patients, setPatients] = useState<PatientRecord[]>([])
   const [data, setData] = useState<PatientMonitoringData | null>(null)
+  const [caregiverInfo, setCaregiverInfo] = useState<PatientCaregiverResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -100,8 +103,12 @@ export default function PatientMonitoringPage({
     }
     setError('')
     try {
-      const res = await api.patientMonitoring(patientId)
+      const [res, cgRes] = await Promise.all([
+        api.patientMonitoring(patientId),
+        api.clientPatientCaregiver(patientId).catch(() => null),
+      ])
       setData(res)
+      setCaregiverInfo(cgRes)
       if (res.serverTime) {
         setServerOffsetMs(new Date(res.serverTime).getTime() - Date.now())
       }
@@ -502,6 +509,44 @@ export default function PatientMonitoringPage({
               <div><dt className="text-muted">Emergency Contact</dt><dd className="mt-0.5 font-semibold text-red-700">{patient.emergency_contact || '—'}</dd></div>
             </dl>
           </section>
+
+          {caregiverInfo?.caregiverRequired && caregiverInfo.caregiver && (
+            <section className={`${card} p-4`}>
+              <div className="mb-2.5 flex items-center justify-between gap-2">
+                <h2 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-teal-800 uppercase">
+                  <HeartHandshake size={14} /> Assigned Caregiver
+                </h2>
+                <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
+                  Assigned
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                {caregiverInfo.caregiver.profileImage ? (
+                  <img
+                    src={caregiverInfo.caregiver.profileImage}
+                    alt={caregiverInfo.caregiver.fullName}
+                    className="size-11 shrink-0 rounded-full border border-line object-cover"
+                  />
+                ) : (
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-teal-100 text-xs font-bold text-teal-800">
+                    {caregiverInfo.caregiver.fullName.split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() || '').join('')}
+                  </span>
+                )}
+                <div className="min-w-0 text-xs">
+                  <p className="truncate font-bold text-ink">{caregiverInfo.caregiver.fullName}</p>
+                  {caregiverInfo.caregiver.specialization && (
+                    <p className="truncate text-[11px] font-medium text-teal-700">{caregiverInfo.caregiver.specialization}</p>
+                  )}
+                  <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-muted">
+                    <Mail size={11} /> {caregiverInfo.caregiver.email}
+                  </p>
+                  <p className="flex items-center gap-1 truncate text-[11px] text-muted">
+                    <Phone size={11} /> {caregiverInfo.caregiver.mobileNumber}
+                  </p>
+                </div>
+              </div>
+            </section>
+          )}
 
           <section className={`${card} p-4`}>
             <div className="flex items-center justify-between gap-2">

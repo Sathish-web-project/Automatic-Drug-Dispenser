@@ -9,6 +9,7 @@ import {
   Clock,
   Cpu,
   Eye,
+  Inbox,
   Loader2,
   RefreshCw,
   ShieldCheck,
@@ -137,6 +138,32 @@ export default function AdminDashboard({
           )
         })}
       </div>
+
+      {/* Website Inquiries Summary */}
+      <section className={`${card} flex flex-wrap items-center justify-between gap-4 px-5 py-4`}>
+        <div className="flex items-center gap-3.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-blue-50 text-brand">
+            <Inbox size={20} />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-ink">Public Website Inquiries</p>
+            <p className="text-xs text-muted">
+              <strong className="text-ink">{data.inquiries?.total ?? 0}</strong> total ·{' '}
+              <strong className="text-blue-700">{data.inquiries?.unreadCount ?? 0}</strong> new/unread ·{' '}
+              <strong className="text-amber-700">{data.inquiries?.inProgressCount ?? 0}</strong> in progress ·{' '}
+              <strong className="text-emerald-700">{data.inquiries?.resolvedCount ?? 0}</strong> resolved
+            </p>
+          </div>
+        </div>
+        <button type="button" className={button} onClick={() => onNavigate('Inquiries')}>
+          Open Inquiries
+          {(data.inquiries?.unreadCount ?? 0) > 0 && (
+            <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {data.inquiries!.unreadCount}
+            </span>
+          )}
+        </button>
+      </section>
 
       {/* Charts Row 1 */}
       <div className="grid gap-4 lg:grid-cols-3">

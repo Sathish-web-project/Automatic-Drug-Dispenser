@@ -5,16 +5,28 @@ import {
   ExternalLink,
   Eye,
   FileUp,
+  HeartHandshake,
   Loader2,
+  Mail,
   Pencil,
+  Phone,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  UserMinus,
   Users,
 } from 'lucide-react'
-import { api, type ClientRecord, type HardwareDevice, type PatientMonitoringData, type PatientRecord } from '../../api'
+import {
+  api,
+  type CaregiverRecord,
+  type ClientRecord,
+  type HardwareDevice,
+  type PatientCaregiverResponse,
+  type PatientMonitoringData,
+  type PatientRecord,
+} from '../../api'
 import UploadMedicalReportSection from '../../components/UploadMedicalReportSection'
 import { Badge, button, card, danger, Field, input, Modal, primary, select } from '../../ui'
 import CustomSelect from '../../components/CustomSelect'
@@ -39,6 +51,13 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
   const [modal, setModal] = useState<'create' | 'edit' | 'view' | 'upload' | 'delete' | null>(null)
   const [target, setTarget] = useState<PatientRecord | null>(null)
   const [profileData, setProfileData] = useState<PatientMonitoringData | null>(null)
+  const [caregiverInfo, setCaregiverInfo] = useState<PatientCaregiverResponse | null>(null)
+  const [allCaregivers, setAllCaregivers] = useState<CaregiverRecord[]>([])
+  const [cgRequiredDraft, setCgRequiredDraft] = useState(false)
+  const [cgSelectedId, setCgSelectedId] = useState('')
+  const [cgSearch, setCgSearch] = useState('')
+  const [cgBusy, setCgBusy] = useState(false)
+  const [cgMessage, setCgMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [formError, setFormError] = useState('')
 
@@ -69,11 +88,68 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
   const openView = async (p: PatientRecord) => {
     setTarget(p)
     setProfileData(null)
+    setCaregiverInfo(null)
+    setCgMessage(null)
+    setCgSearch('')
     setModal('view')
     try {
-      setProfileData(await api.patientMonitoring(p.id))
+      const [monRes, cgRes, cgList] = await Promise.all([
+        api.patientMonitoring(p.id),
+        api.getPatientCaregiver(p.id),
+        api.listCaregivers({ filter: 'active' }),
+      ])
+      setProfileData(monRes)
+      setCaregiverInfo(cgRes)
+      setAllCaregivers(cgList.caregivers)
+      setCgRequiredDraft(cgRes.caregiverRequired)
+      setCgSelectedId(cgRes.caregiver?.id || '')
     } catch {
       setProfileData(null)
+    }
+  }
+
+  const refreshCaregiverSection = async (patientId: string) => {
+    const [cgRes, cgList] = await Promise.all([
+      api.getPatientCaregiver(patientId),
+      api.listCaregivers({ filter: 'active' }),
+    ])
+    setCaregiverInfo(cgRes)
+    setAllCaregivers(cgList.caregivers)
+    setCgRequiredDraft(cgRes.caregiverRequired)
+    setCgSelectedId(cgRes.caregiver?.id || '')
+    await load()
+  }
+
+  const handleSaveCaregiverAssignment = async (nextRequired: boolean, nextCaregiverId: string | null) => {
+    if (!target) return
+    setCgBusy(true)
+    setCgMessage(null)
+    try {
+      const res = await api.assignPatientCaregiver(target.id, {
+        caregiverRequired: nextRequired,
+        caregiverId: nextRequired ? nextCaregiverId : null,
+      })
+      setCgMessage({ type: 'ok', text: res.message })
+      await refreshCaregiverSection(target.id)
+    } catch (err) {
+      setCgMessage({ type: 'err', text: err instanceof Error ? err.message : 'Unable to update caregiver assignment.' })
+    } finally {
+      setCgBusy(false)
+    }
+  }
+
+  const handleRemovePatientCaregiver = async () => {
+    if (!target) return
+    setCgBusy(true)
+    setCgMessage(null)
+    try {
+      const res = await api.removePatientCaregiver(target.id, false)
+      setCgMessage({ type: 'ok', text: res.message })
+      await refreshCaregiverSection(target.id)
+    } catch (err) {
+      setCgMessage({ type: 'err', text: err instanceof Error ? err.message : 'Unable to remove assignment.' })
+    } finally {
+      setCgBusy(false)
     }
   }
 
@@ -91,6 +167,7 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
       medicalConditions: String(d.get('medicalConditions') || '').trim(),
       prescriptionNotes: String(d.get('prescriptionNotes') || '').trim(),
       deviceId: String(d.get('deviceId') || '').trim() || null,
+      caregiverRequired: d.get('caregiverRequired') === 'yes',
       status: d.get('status') === 'Inactive' ? 'Inactive' : 'Active',
     }
     setSaving(true)
@@ -178,6 +255,7 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
                 <tr>
                   <th className="px-4 py-3">Patient</th>
                   <th className="px-4 py-3">Assigned Client</th>
+                  <th className="px-4 py-3">Caregiver</th>
                   <th className="px-4 py-3">Hardware Unit</th>
                   <th className="px-4 py-3">Meds / Reports</th>
                   <th className="px-4 py-3">Status</th>
@@ -195,6 +273,24 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
                         <p className="whitespace-nowrap font-mono text-xs text-muted">{p.id} · {p.age}y {p.gender}</p>
                       </td>
                       <td className="px-4 py-3 text-sm">{p.client_name || <span className="text-muted">Unassigned</span>}</td>
+                      <td className="px-4 py-3 text-xs">
+                        {p.caregiver_required && p.assigned_caregiver ? (
+                          <div>
+                            <p className="font-bold text-ink">{p.assigned_caregiver.fullName}</p>
+                            <span className="mt-0.5 inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-800">
+                              Caregiver Assigned
+                            </span>
+                          </div>
+                        ) : p.caregiver_required ? (
+                          <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Awaiting Assignment
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                            No Caregiver Required
+                          </span>
+                        )}
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3">
                         {p.device_id ? (
                           <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 font-mono text-xs font-bold text-blue-800"><Cpu size={13} />{p.device_id}</span>
@@ -259,6 +355,176 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
                     <Box size={13} /> Open 3D Monitor
                   </button>
                 </div>
+              </div>
+
+              {/* Caregiver Assignment (Optional) */}
+              <div className="rounded-xl border border-blue-200 bg-blue-50/25 p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 font-bold tracking-wider text-blue-800 uppercase">
+                    <HeartHandshake size={14} /> Caregiver Assignment (Optional)
+                  </p>
+                  {caregiverInfo && (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                        caregiverInfo.assignmentStatus === 'Caregiver Assigned'
+                          ? 'border-indigo-200 bg-indigo-50 text-indigo-800'
+                          : caregiverInfo.assignmentStatus === 'Awaiting Assignment'
+                            ? 'border-amber-200 bg-amber-50 text-amber-800'
+                            : 'border-slate-200 bg-white text-slate-600'
+                      }`}
+                    >
+                      {caregiverInfo.assignmentStatus}
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      cgRequiredDraft ? 'border-brand bg-white text-brand shadow-xs' : 'border-line bg-white/60 text-muted'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="cgReqRadio"
+                      checked={cgRequiredDraft}
+                      onChange={() => setCgRequiredDraft(true)}
+                    />
+                    Yes, Patient Requires Caregiver
+                  </label>
+                  <label
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                      !cgRequiredDraft ? 'border-brand bg-white text-brand shadow-xs' : 'border-line bg-white/60 text-muted'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="cgReqRadio"
+                      checked={!cgRequiredDraft}
+                      onChange={() => {
+                        setCgRequiredDraft(false)
+                        setCgSelectedId('')
+                      }}
+                    />
+                    No, Patient Does Not Require Caregiver
+                  </label>
+                </div>
+
+                {cgRequiredDraft ? (
+                  <div className="mt-3 space-y-2.5">
+                    {caregiverInfo?.caregiver && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-200 bg-white p-3">
+                        <div className="flex items-center gap-2.5">
+                          {caregiverInfo.caregiver.profileImage ? (
+                            <img src={caregiverInfo.caregiver.profileImage} alt={caregiverInfo.caregiver.fullName} className="size-9 rounded-full object-cover" />
+                          ) : (
+                            <span className="grid size-9 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-800">
+                              {caregiverInfo.caregiver.fullName.split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase() || '').join('')}
+                            </span>
+                          )}
+                          <div>
+                            <p className="text-xs font-bold text-ink">{caregiverInfo.caregiver.fullName}</p>
+                            <p className="flex flex-wrap items-center gap-2 text-[11px] text-muted">
+                              <span className="inline-flex items-center gap-1"><Phone size={10} /> {caregiverInfo.caregiver.mobileNumber}</span>
+                              <span className="inline-flex items-center gap-1"><Mail size={10} /> {caregiverInfo.caregiver.email}</span>
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={cgBusy}
+                          onClick={() => void handleRemovePatientCaregiver()}
+                          className={`${button} min-h-7 px-2.5 text-[11px] text-amber-700 hover:bg-amber-50`}
+                        >
+                          <UserMinus size={12} /> Remove Assignment
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="relative">
+                      <Search size={13} className="pointer-events-none absolute top-3 left-3 text-muted" />
+                      <input
+                        value={cgSearch}
+                        onChange={(e) => setCgSearch(e.target.value)}
+                        placeholder="Enter your caregiver name"
+                        className={`${input} min-h-9 pl-8 text-xs`}
+                      />
+                    </div>
+                    <div className="max-h-36 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-white">
+                      {allCaregivers
+                        .filter((cg) => {
+                          const isCurrent = caregiverInfo?.caregiver?.id === cg.id
+                          const isAvailable = cg.assignmentStatus === 'Available'
+                          if (!isCurrent && !isAvailable) return false
+                          const q = cgSearch.trim().toLowerCase()
+                          return !q || `${cg.fullName} ${cg.mobileNumber} ${cg.specialization}`.toLowerCase().includes(q)
+                        })
+                        .map((cg) => {
+                          const chosen = cgSelectedId === cg.id
+                          return (
+                            <button
+                              key={cg.id}
+                              type="button"
+                              onClick={() => setCgSelectedId(cg.id)}
+                              className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs ${
+                                chosen ? 'bg-blue-50 text-brand' : 'hover:bg-slate-50'
+                              }`}
+                            >
+                              <div>
+                                <p className="font-bold text-ink">{cg.fullName} <span className="font-normal text-muted">· {cg.mobileNumber}</span></p>
+                                <p className="text-[11px] text-muted">
+                                  {cg.specialization ? `${cg.specialization} · ` : ''}
+                                  {caregiverInfo?.caregiver?.id === cg.id ? 'Currently Assigned' : 'Available'}
+                                </p>
+                              </div>
+                              <span className={`size-3.5 shrink-0 rounded-full border-2 ${chosen ? 'border-brand bg-brand' : 'border-slate-300'}`} />
+                            </button>
+                          )
+                        })}
+                      {allCaregivers.filter((cg) => cg.assignmentStatus === 'Available' || caregiverInfo?.caregiver?.id === cg.id).length === 0 && (
+                        <p className="p-3 text-center text-[11px] text-muted">
+                          No available active caregivers. Add one in Caregiver Management or save as Awaiting Assignment.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={cgBusy}
+                        onClick={() => void handleSaveCaregiverAssignment(true, cgSelectedId || null)}
+                        className={`${primary} min-h-8 px-3 text-xs`}
+                      >
+                        {cgBusy ? 'Saving…' : cgSelectedId ? (caregiverInfo?.caregiver ? 'Change Caregiver' : 'Assign Caregiver') : 'Save as Awaiting Assignment'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-white px-3 py-2.5">
+                    <p className="text-xs text-muted">
+                      Status: <strong className="text-ink">No Caregiver Required</strong>. Caregiver details will not appear in the Client Portal.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={cgBusy}
+                      onClick={() => void handleSaveCaregiverAssignment(false, null)}
+                      className={`${button} min-h-8 px-3 text-xs`}
+                    >
+                      {cgBusy ? 'Saving…' : 'Save Preference'}
+                    </button>
+                  </div>
+                )}
+
+                {cgMessage && (
+                  <p
+                    role={cgMessage.type === 'ok' ? 'status' : 'alert'}
+                    className={`mt-2 rounded-lg border px-3 py-1.5 text-xs font-semibold ${
+                      cgMessage.type === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-red-200 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {cgMessage.text}
+                  </p>
+                )}
               </div>
 
               {/* 3. Medical Reports */}
@@ -375,6 +641,12 @@ export default function PatientManagement({ onOpenPatient }: { onOpenPatient: (i
                 </Field>
                 <Field title="Medical Conditions (summary)"><input name="medicalConditions" defaultValue={target?.medical_conditions ?? ''} className={input} placeholder="Enter your medical condition" /></Field>
                 <Field title="Patient Status"><CustomSelect name="status" defaultValue={target?.status ?? 'Active'} className={input}><option value="Active">Active</option><option value="Inactive">Inactive</option></CustomSelect></Field>
+                <Field title="Caregiver Requirement (Optional)">
+                  <CustomSelect name="caregiverRequired" defaultValue={target?.caregiver_required ? 'yes' : 'no'} className={input}>
+                    <option value="no">No Caregiver Required</option>
+                    <option value="yes">Yes, Patient Requires Caregiver</option>
+                  </CustomSelect>
+                </Field>
               </div>
             </div>
 
